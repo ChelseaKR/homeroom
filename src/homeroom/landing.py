@@ -106,6 +106,16 @@ def _status(profiles: list[SchoolProfile], locale: Locale, *, complete: bool) ->
     return text(locale, "landing_status").format(count=format_number(len(profiles)))
 
 
+def _findings(locale: Locale) -> str:
+    """Verified statewide suppression and reporting facts from California's CDE files."""
+    return (
+        '<div class="note">\n'
+        f"<h3>{_esc(text(locale, 'landing_findings_heading'))}</h3>\n"
+        f"<p>{_esc(text(locale, 'landing_findings_body'))}</p>\n"
+        "</div>"
+    )
+
+
 def _section(profiles: list[SchoolProfile], locale: Locale, *, complete: bool) -> str:
     """One language's half of the front door: what this is, then the counties.
 
@@ -122,6 +132,7 @@ def _section(profiles: list[SchoolProfile], locale: Locale, *, complete: bool) -
         f'<section lang="{locale}" aria-labelledby="h-{locale}">\n'
         f'<h2 id="h-{locale}">{_esc(text(locale, "site_tagline"))}</h2>\n'
         f"<p>{_esc(_status(profiles, locale, complete=complete))}</p>\n"
+        f"{_findings(locale)}\n"
         f"<h3>{_esc(text(locale, 'landing_counties_heading'))}</h3>\n"
         f'<ul class="county-list">\n{items}\n</ul>\n'
         f"<p>{_esc(text(locale, 'footer_no_ranking'))}</p>\n"

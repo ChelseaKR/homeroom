@@ -2177,3 +2177,176 @@ def test_the_a11y_gate_does_not_suppress_a_violation_it_declared_undecidable() -
     )
     # The self-test has to cover the case this defect was, or it is decoration.
     assert "a violation of a DECLARED rule still fails" in checker
+
+
+# ----------------------------------------------------------------------------------
+# Inline browser cell-state and CDE source lineage inspector
+# ----------------------------------------------------------------------------------
+
+LINEAGE_PANEL = re.compile(r'<details class="lineage">(.*?)</details>', re.S)
+LINEAGE_ITEM = re.compile(r"<li><strong>(.*?)</strong>:\s*(.*?)\.</li>", re.S)
+LINEAGE_BUCKET = re.compile(r"([^:;]+?)\s*\(([\d,]+)\):\s*<code>(.*?)</code>")
+
+
+@pytest.fixture(scope="module")
+def built_all_extracts(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Fixture build with all four CDE extracts (D1, D2, D3, D5) present."""
+    out = tmp_path_factory.mktemp("pages-all-extracts")
+    build_site(
+        directory=DIRECTORY,
+        enrollment=ENROLLMENT,
+        out_dir=out,
+        is_fixture=True,
+        absenteeism=ABSENTEEISM,
+        assignments=ASSIGNMENTS,
+    )
+    return out
+
+
+def parse_lineage_panel(
+    source: str,
+) -> tuple[str, dict[str, list[tuple[str, int, list[str]]]]]:
+    match = LINEAGE_PANEL.search(source)
+    assert match is not None, 'page is missing <details class="lineage">'
+    panel = match.group(1)
+    extracts: dict[str, list[tuple[str, int, list[str]]]] = {}
+    for extract, rest in LINEAGE_ITEM.findall(panel):
+        if extract == "pubschls":
+            extracts[extract] = []
+            continue
+        buckets = []
+        for label, raw_count, raw_codes in LINEAGE_BUCKET.findall(rest):
+            codes = [code.strip() for code in raw_codes.split(",") if code.strip()]
+            buckets.append((label.strip(), int(raw_count.replace(",", "")), codes))
+        extracts[extract] = buckets
+    return panel, extracts
+
+
+def test_every_school_page_carries_bilingual_inline_lineage_with_zero_scripts(
+    built_all_extracts: Path,
+) -> None:
+    """Every school page carries <details class="lineage"> in EN and ES with no JS."""
+    for cds, locale, path in every_page(built_all_extracts):
+        source = path.read_text(encoding="utf-8")
+        assert "<script" not in source.lower(), path.name
+        panel, extracts = parse_lineage_panel(source)
+        assert text(locale, "lineage_summary").format(cds=cds) in panel, path.name
+        assert escape(text(locale, "lineage_intro"), quote=True) in panel, path.name
+        assert f"<code>{cds}</code>" in panel, path.name
+        assert list(extracts) == [
+            "pubschls",
+            "cdenroll 2025-26",
+            "chronicabsenteeism 2024-25",
+            "tamo 2023-24",
+        ], (path.name, list(extracts))
+
+
+def test_inline_lineage_counts_and_states_match_rendered_table_cells_across_fixtures(
+    built_all_extracts: Path,
+) -> None:
+    """Published, genuine-zero, withheld, and missing counts in lineage match the tables."""
+    state_map = {
+        loc: {
+            text(loc, "lineage_state_published"): "m-number",
+            text(loc, "lineage_state_zero"): "m-zero",
+            text(loc, "lineage_state_withheld"): "m-withheld",
+            text(loc, "lineage_state_missing"): "m-nothing",
+        }
+        for loc in LOCALES
+    }
+    for cds, locale, path in every_page(built_all_extracts):
+        source = path.read_text(encoding="utf-8")
+        document = parse_markup(source)
+        _, extracts = parse_lineage_panel(source)
+        tallied: Counter[str] = Counter()
+        seen_per_extract: dict[str, list[str]] = {}
+        for extract, buckets in extracts.items():
+            if extract == "pubschls":
+                continue
+            seen_per_extract[extract] = []
+            for label, stated_count, codes in buckets:
+                assert stated_count == len(codes), (path.name, extract, label)
+                css_state = state_map[locale][label]
+                tallied[css_state] += len(codes)
+                seen_per_extract[extract].extend(codes)
+            # No measure code is listed twice within one extract.
+            assert len(seen_per_extract[extract]) == len(set(seen_per_extract[extract]))
+        assert len(seen_per_extract["cdenroll 2025-26"]) == 40
+        assert len(seen_per_extract["chronicabsenteeism 2024-25"]) == 19
+        assert len(seen_per_extract["tamo 2023-24"]) == 15
+        for css_state in ("m-number", "m-zero", "m-withheld", "m-nothing"):
+            assert tallied[css_state] == len(cells_with(document, css_state)), (
+                cds,
+                locale,
+                css_state,
+            )
+
+
+def test_inline_lineage_exercises_all_four_states_and_unsupplied_extracts(
+    built: Path, built_all_extracts: Path
+) -> None:
+    """Example has all 4 states; Charter has no published/zero; Absent is all missing."""
+    for locale in LOCALES:
+        # Enrollment-only build omits unsupplied D3 and D5 extracts from lineage.
+        _, enrollment_only = parse_lineage_panel(
+            page(built, EXAMPLE, locale).read_text(encoding="utf-8")
+        )
+        assert list(enrollment_only) == ["pubschls", "cdenroll 2025-26"], locale
+
+        # Example Elementary exercises published, zero, withheld, and missing in all 3 measure extracts.
+        _, example_extracts = parse_lineage_panel(
+            page(built_all_extracts, EXAMPLE, locale).read_text(encoding="utf-8")
+        )
+        expected_labels = {
+            text(locale, key)
+            for key in (
+                "lineage_state_published",
+                "lineage_state_zero",
+                "lineage_state_withheld",
+                "lineage_state_missing",
+            )
+        }
+        for extract in (
+            "cdenroll 2025-26",
+            "chronicabsenteeism 2024-25",
+            "tamo 2023-24",
+        ):
+            labels = {label for label, _, _ in example_extracts[extract]}
+            assert labels == expected_labels, (locale, extract, labels)
+
+        # Ejemplo Charter Academy has zero published or genuine-zero school cells.
+        _, charter_extracts = parse_lineage_panel(
+            page(built_all_extracts, CHARTER, locale).read_text(encoding="utf-8")
+        )
+        charter_labels = {
+            label
+            for extract, buckets in charter_extracts.items()
+            if extract != "pubschls"
+            for label, _, _ in buckets
+        }
+        assert text(locale, "lineage_state_published") not in charter_labels
+        assert text(locale, "lineage_state_zero") not in charter_labels
+        assert text(locale, "lineage_state_withheld") in charter_labels
+
+        # Sin Datos Middle is absent from every measure file: all 74 cells are missing.
+        _, absent_extracts = parse_lineage_panel(
+            page(built_all_extracts, ABSENT, locale).read_text(encoding="utf-8")
+        )
+        for extract in (
+            "cdenroll 2025-26",
+            "chronicabsenteeism 2024-25",
+            "tamo 2023-24",
+        ):
+            assert [label for label, _, _ in absent_extracts[extract]] == [
+                text(locale, "lineage_state_missing")
+            ]
+
+
+@pytest.mark.parametrize("palette", [LIGHT, DARK], ids=["light", "dark"])
+def test_inline_lineage_palette_pairs_exceed_seven_to_one_contrast(
+    palette: dict[str, str],
+) -> None:
+    """Every text token used inside .lineage on --note meets >= 7:1 contrast."""
+    for fg in ("ink", "ink-2"):
+        ratio = contrast(palette[fg], palette["note"])
+        assert ratio >= 7.0, (fg, round(ratio, 2))

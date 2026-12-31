@@ -284,6 +284,18 @@ UI: dict[Locale, dict[str, str]] = {
             "Test fixture, not an acquired file. No download date, because nobody "
             "downloaded anything."
         ),
+        "lineage_summary": "Source and cell-state provenance (CDS {cds})",
+        "lineage_intro": (
+            "Every measure on this page is listed below with its cell state and CDE "
+            "source extract. Genuine zeros say zero; withheld (CDE small-cohort "
+            "privacy mask *) and missing (not reported) cells carry no number rather "
+            "than 0."
+        ),
+        "lineage_spine": "active school directory spine record for CDS {cds}",
+        "lineage_state_published": "published",
+        "lineage_state_zero": "zero",
+        "lineage_state_withheld": "withheld",
+        "lineage_state_missing": "missing",
         "footer_unaffiliated": (
             "Homeroom is not affiliated with, endorsed by, or connected to the "
             "California Department of Education, the State of California, or any "
@@ -369,6 +381,20 @@ UI: dict[Locale, dict[str, str]] = {
             "decisions behind them, and what is still missing are all public."
         ),
         "landing_source_link": "Read the source on GitHub",
+        "landing_findings_heading": "What California's files show",
+        "landing_findings_body": (
+            "Across 10,534 active public schools in California's acquired extracts "
+            "(2025-26 Census Day enrollment, 2024-25 chronic absenteeism, and 2023-24 "
+            "teacher assignments), 9,860 publish total enrollment and 674 carry no "
+            "enrollment row; 9,718 publish a total chronic absenteeism rate, 83 have "
+            "it withheld (*), and 733 have no row. Small-cohort privacy masking "
+            "concentrates in smaller student groups: chronic absenteeism is withheld "
+            "at 97.3% of reporting schools for Non-binary students (1,990 of 2,045) "
+            "and 95.4% for American Indian or Alaska Native students (9,350 of "
+            "9,801). Across all 779,516 school measure cells, absent cells (65,167 "
+            "withheld and 134,755 not reported) outnumber genuine zeros (154,383), "
+            "which is why Homeroom never turns an absent or withheld cell into 0."
+        ),
         "landing_counties_heading": "Find a school by county",
         # The missing page (`homeroom.missing`): what a reader sees at an address
         # with no page. PROPOSED 2026-11-17, not yet approved by the owner. Three
@@ -744,6 +770,20 @@ UI: dict[Locale, dict[str, str]] = {
             "Archivo de prueba, no un archivo obtenido. Sin fecha de descarga, "
             "porque nadie descargó nada."
         ),
+        "lineage_summary": "Procedencia de fuentes y estado de celdas (CDS {cds})",
+        "lineage_intro": (
+            "Cada medida de esta página aparece abajo con su estado de celda y su "
+            "archivo fuente del CDE. Los ceros reales indican cero; las celdas "
+            "retenidas (máscara de privacidad del CDE * para grupos pequeños) y las "
+            "no informadas no llevan ningún número en lugar de 0."
+        ),
+        "lineage_spine": (
+            "registro base del directorio de escuelas activas para CDS {cds}"
+        ),
+        "lineage_state_published": "publicado",
+        "lineage_state_zero": "cero",
+        "lineage_state_withheld": "retenido",
+        "lineage_state_missing": "no informado",
         "footer_unaffiliated": (
             "Homeroom no está afiliado, respaldado ni vinculado al Departamento de "
             "Educación de California, al Estado de California ni a ningún distrito "
@@ -834,6 +874,22 @@ UI: dict[Locale, dict[str, str]] = {
             "públicos."
         ),
         "landing_source_link": "Lea el código en GitHub",
+        "landing_findings_heading": "Lo que muestran los archivos de California",
+        "landing_findings_body": (
+            "En las 10,534 escuelas públicas activas de los archivos obtenidos de "
+            "California (matrícula del Día del Censo 2025-26, ausentismo crónico "
+            "2024-25 y asignaciones docentes 2023-24), 9,860 publican matrícula "
+            "total y 674 no tienen fila de matrícula; 9,718 publican una tasa total "
+            "de ausentismo crónico, en 83 está retenida (*) y 733 no tienen fila. La "
+            "retención por privacidad para grupos pequeños se concentra en los "
+            "grupos con menos estudiantes: el ausentismo crónico se retiene en el "
+            "97.3% de las escuelas que informan sobre estudiantes no binarios (1,990 "
+            "de 2,045) y en el 95.4% para estudiantes indígenas estadounidenses o "
+            "nativos de Alaska (9,350 de 9,801). En las 779,516 celdas de medidas "
+            "escolares, las celdas ausentes (65,167 retenidas y 134,755 no "
+            "informadas) superan a los ceros reales (154,383), razón por la que "
+            "Homeroom nunca convierte una celda ausente o retenida en 0."
+        ),
         "landing_counties_heading": "Busque una escuela por condado",
         "missing_heading": "Página no encontrada",
         "missing_body": (

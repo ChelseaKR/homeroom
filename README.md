@@ -9,6 +9,99 @@
 layer covers two of those pages rather than all 21,069, is under
 [Status](#status).
 
+## Architecture and operational scale
+
+```mermaid
+flowchart LR
+  subgraph CDE["4 CDE Raw Extracts (local acquisition)"]
+    D1["pubschls.txt (active school spine)"]
+    D2["cdenroll2526.txt (2025-26 enrollment)"]
+    D3["chronicabsenteeism25.txt (2024-25 rates)"]
+    D5["tamo2324.txt (2023-24 teaching FTE)"]
+  end
+
+  subgraph Algebra["Typed Cell-State Algebra"]
+    M["Measure: published | zero | withheld | missing"]
+  end
+
+  subgraph Outputs["Deterministic Outputs"]
+    P["21,068+ Static EN/ES Pages + Inline Cell Lineage"]
+    T["SHA-256 Reproducible Dataset Tarball"]
+    A["Grounded Opt-In Ask Verifier (ADR 0003)"]
+  end
+
+  D1 --> M
+  D2 --> M
+  D3 --> M
+  D5 --> M
+  M --> P
+  M --> T
+  M --> A
+```
+
+| Operational metric | Verified figure | Enforcement gate |
+|---|---|---|
+| Active public schools profiled | 10,534 schools across 1,059 districts (1,048 distinct names) and 58 counties (1,238 charters) | `src/homeroom/directory.py`, `src/homeroom/profiles.py` |
+| Committed HTML corpus (`site/`) | 21,069 root HTML pages (10,534 schools x 2 locales + `index.html`), plus `404.html`, 2,234 county/district browse pages, and 2 opt-in ask pages | `tests/test_published_site.py`, `make publish-limits` |
+| Client-side JavaScript on rendered school pages | Zero client scripts on rendered school pages; inline `<details class="lineage">` cell-state provenance runs natively with zero network requests | `tests/test_pages.py`, `tools/ask-optin.mjs` |
+| Bilingual catalog parity (English and Spanish) | 249 keys per locale, 498 strings total, zero untranslated keys or placeholder drift | `tests/test_i18n.py` |
+| Build and dataset determinism | Twice-build SHA-256 file-digest equality and byte-reproducible `.tar.gz` dataset release | `make determinism`, `tests/test_export.py` |
+| Accessibility, markup, and security gates | WCAG 2.2 AA `axe-core` + `html-validate` + >= 7:1 palette contrast + `semgrep` + `zizmor` + `pip-audit` + `npm audit` + `gitleaks` | `make verify` (`tests/test_ci_parity.py`) |
+
+## Field findings
+
+Every figure below is measured directly across the four acquired California Department
+of Education extracts (`pubschls.txt`, `cdenroll2526.txt`, `chronicabsenteeism25.txt`,
+and `tamo2324.txt`) and cross-checked against the 21,068 rendered school pages in
+`site/` by `tests/test_suppression_claims.py` and `docs/SUPPRESSION-SHOWCASE.md`:
+
+- **Absent cells outnumber genuine zeros across California's school measures.** Across
+  all 779,516 rendered school measure cells (10,534 active schools x 74 measures per
+  school), **425,211** publish a non-zero figure, **154,383** are genuine reported
+  zeros (`zero`), **65,167** are withheld under CDE's small-cohort privacy rule (`*`,
+  `withheld`), and **134,755** carry no published row (`missing`). Taken together,
+  absent cells (**199,922** withheld or missing) outnumber genuine zeros (**154,383**):
+  any pipeline that coerces blanks or privacy masks to `0` manufactures more false
+  zeros than all real zeros California published.
+- **District names collide; only the 14-digit CDS key preserves every district.** The
+  10,534 active schools span 1,059 districts carrying only 1,048 distinct names (ten
+  names cover two districts each, and "Jefferson Elementary" covers three). Grouping by
+  district name silently merges eleven districts into unrelated neighbors.
+- **Join gaps run in both directions on every extract.** Out of 10,534 active directory
+  schools:
+  - **2025-26 Census Day Enrollment (`cdenroll2526.txt`, 40 measures/school, 421,360 cells):**
+    9,860 schools publish total enrollment, 0 are withheld, and 674 have no enrollment
+    row (while 698 school totals in the enrollment extract match no active directory
+    school). Cell totals: 254,927 published non-zero, 75,335 genuine zeros, 0 withheld,
+    91,098 missing.
+  - **2024-25 Chronic Absenteeism (`chronicabsenteeism25.txt`, 19 measures/school, 200,146 cells):**
+    9,718 schools publish a total rate (including 86 genuine `0.0%` zeros), 83 have the
+    total rate withheld (`*`), and 733 have no row (while 263 file totals match no
+    active school). Cell totals: 99,878 published non-zero, 3,114 genuine zeros,
+    65,167 withheld, 31,987 missing.
+  - **2023-24 Teacher Assignment Monitoring (`tamo2324.txt`, 15 measures/school, 158,010 cells):**
+    9,756 schools publish a whole-school teaching FTE total, 0 are withheld, and 778
+    have no row (while 308 file rows match no active school). Cell totals: 70,406
+    published non-zero, 75,934 genuine zeros, 0 withheld, 11,670 missing.
+- **Small-cohort privacy suppression (`*`) concentrates heavily in smaller student
+  groups.** In the 2024-25 chronic absenteeism extract, three rendered subgroup
+  categories are withheld for over 94% of the schools that report them at all:
+
+| Chronic absenteeism category (2024-25) | Schools with any row | Published | Withheld (`*`) | Share withheld of schools with any row |
+|---|---:|---:|---:|---:|
+| `GX` (Non-binary) | 2,045 | 55 | 1,990 | 97.3% |
+| `RI` (American Indian or Alaska Native) | 9,801 | 451 | 9,350 | 95.4% |
+| `RP` (Pacific Islander) | 9,801 | 528 | 9,273 | 94.6% |
+| `SF` (Foster youth) | 7,312 | 946 | 6,366 | 87.1% |
+| `RD` (race or ethnicity not reported) | 9,801 | 1,995 | 7,806 | 79.6% |
+| `RF` (Filipino) | 9,801 | 2,908 | 6,893 | 70.3% |
+| `RB` (African American) | 9,801 | 4,864 | 4,937 | 50.4% |
+| `TA` (all students) | 9,801 | 9,718 | 83 | 0.8% |
+
+  `GX` is withheld at 97.3% of the 2,045 schools with a Non-binary row (the other
+  8,489 active schools carry no `GX` row at all), while `RI` is withheld at 95.4%
+  across 9,801 schools, nearly every active school in California.
+
 ## Quickstart
 
 No acquired data and no network. `site-offline` renders every fixture school in
@@ -174,7 +267,7 @@ coverage in the next three columns. Birch Lane Elementary in Davis Joint Unified
 renders from the acquired files in English and Spanish, publishing 36 of its 40
 figures (30 counts and 6 genuine zeros) and stating in words, for the other four,
 that the state published nothing.
-Every user-visible string exists in both languages: 240 keys per locale, zero
+Every user-visible string exists in both languages: 249 keys per locale, zero
 present in one and missing from the other, enforced by test. The renderer's pages
 carry no script and no account, and reach nothing off this origin: since
 2026-09-18 each school, county, district and landing page links a single

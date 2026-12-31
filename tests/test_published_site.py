@@ -114,7 +114,7 @@ def needles() -> tuple[str, ...]:
     record stops naming a host; this only decides what to look for while the
     pages are open.
     """
-    found = ["github.io", f"http://{DOMAIN}"]
+    found = ["github.io", f"http://{DOMAIN}", '<details class="lineage">']
     for locale in LOCALES:
         found.append(text(locale, "fixture_banner_title"))
         found.append(text(locale, "footer_unaffiliated"))
@@ -931,6 +931,18 @@ def test_the_published_front_door_links_the_repository_it_was_built_from() -> No
     for locale in LOCALES:
         assert text(locale, "landing_source_link") in markup, locale
         assert text(locale, "landing_source_body") in markup, locale
+
+
+def test_every_published_school_page_carries_inline_lineage_and_landing_has_findings() -> (
+    None
+):
+    """The published tree carries inline cell-state provenance and front-door findings."""
+    for facts in school_facts():
+        assert '<details class="lineage">' in facts.present, facts.name
+    body = parse_markup((SITE / "index.html").read_text(encoding="utf-8")).body_text
+    for locale in LOCALES:
+        assert text(locale, "landing_findings_heading") in body, locale
+        assert text(locale, "landing_findings_body") in body, locale
 
 
 # ----------------------------------------------------------------------------------
