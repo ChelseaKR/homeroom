@@ -218,6 +218,7 @@ p { margin: 0 0 1rem; max-width: 44rem; }
 .identity dt { color: var(--ink-3); font-size: .9rem; }
 .identity dd { margin: 0; }
 .note { background: var(--note); border: 1px solid var(--rule); padding: 1rem 1.1rem; margin: 0 0 1.5rem; }
+.note h3 { margin-top: 0; color: var(--ink); }
 .note p:last-child { margin-bottom: 0; }
 .note-title { font-weight: 700; }
 .states { margin: 1rem 0 0; display: grid; grid-template-columns: max-content 1fr; gap: .55rem 1.1rem; align-items: baseline; }
@@ -256,6 +257,13 @@ td.c-district { border-left-color: var(--rule-strong); }
 .ask { margin: 0 0 1.5rem; }
 .sources dt { font-weight: 600; margin-top: .9rem; }
 .sources dd { margin: 0; color: var(--ink-2); }
+.lineage { background: var(--note); border: 1px solid var(--rule); padding: .8rem 1rem; margin: 1.2rem 0 0; }
+.lineage summary { font-weight: 600; cursor: pointer; color: var(--ink); }
+.lineage p { margin: .7rem 0; color: var(--ink-2); font-size: .93rem; }
+.lineage ul { margin: 0; padding-left: 1.25rem; color: var(--ink-2); font-size: .9rem; }
+.lineage li { margin: .35rem 0; }
+.lineage strong { color: var(--ink); }
+.lineage code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; color: var(--ink); }
 main { padding-bottom: 3rem; }
 footer { border-top: 1px solid var(--rule); background: var(--raised); padding: 1.5rem 0 3rem; }
 footer p { color: var(--ink-2); font-size: .92rem; }
@@ -966,13 +974,122 @@ def _source_entry(source: SourceRef, locale: Locale) -> str:
     return f"<dt>{_esc(name)}</dt>\n<dd>{_esc(title)}. {'. '.join(parts)}. {link}</dd>"
 
 
-def _sources_section(sources: tuple[SourceRef, ...], locale: Locale) -> str:
+LINAGE_STATE_ORDER: tuple[str, ...] = ("published", "zero", "withheld", "missing")
+
+
+def _cell_lineage_state(measure: Measure) -> str:
+    """One measure's rendered cell-state bucket for inline provenance inspection."""
+    if measure.status is MeasureStatus.REPORTED:
+        return "zero" if measure.is_zero else "published"
+    if measure.status is MeasureStatus.SUPPRESSED:
+        return "withheld"
+    return "missing"
+
+
+def _lineage_extract_item(
+    extract_label: str,
+    pairs: list[tuple[str, Measure]],
+    locale: Locale,
+) -> str:
+    buckets: dict[str, list[str]] = {state: [] for state in LINAGE_STATE_ORDER}
+    for code, measure in pairs:
+        buckets[_cell_lineage_state(measure)].append(code)
+    parts = [
+        f"{_esc(text(locale, f'lineage_state_{state}'))} "
+        f"({format_number(len(codes))}): <code>{_esc(', '.join(codes))}</code>"
+        for state in LINAGE_STATE_ORDER
+        if (codes := buckets[state])
+    ]
+    return f"<li><strong>{_esc(extract_label)}</strong>: {'; '.join(parts)}.</li>"
+
+
+def _lineage_details(
+    profile: SchoolProfile,
+    cover: SiteCoverage,
+    locale: Locale,
+) -> str:
+    """Expandable zero-JS cell-state and CDE source lineage inspector."""
+    cds = profile.school.cds_code
+    summary = text(locale, "lineage_summary").format(cds=cds)
+    spine = _esc(text(locale, "lineage_spine")).replace(
+        "{cds}", f"<code>{_esc(cds)}</code>"
+    )
+    enrollment_pairs: list[tuple[str, Measure]] = [
+        (TOTAL_CATEGORY, profile.total_enrollment),
+        *((grade, profile.grades[grade]) for grade in GRADE_COLUMNS),
+        *(
+            (code, profile.subgroups[code])
+            for family in SUBGROUP_FAMILIES.values()
+            for code in family
+        ),
+    ]
+    items = [
+        f"<li><strong>pubschls</strong>: {spine}.</li>",
+        _lineage_extract_item(
+            f"cdenroll {profile.academic_year}", enrollment_pairs, locale
+        ),
+    ]
+    if cover.absenteeism_supplied:
+        absenteeism_year = cover.absenteeism_academic_year or profile.academic_year
+        absenteeism_pairs: list[tuple[str, Measure]] = [
+            (TOTAL_CATEGORY, profile.chronic_absenteeism_rate),
+            *(
+                (code, profile.chronic_absenteeism_subgroups[code])
+                for family in ABSENTEEISM_SUBGROUP_FAMILIES.values()
+                for code in family
+            ),
+        ]
+        items.append(
+            _lineage_extract_item(
+                f"chronicabsenteeism {absenteeism_year}", absenteeism_pairs, locale
+            )
+        )
+    if cover.assignments_supplied:
+        assignments_year = cover.assignments_academic_year or profile.academic_year
+        assignment_pairs: list[tuple[str, Measure]] = [
+            ("total_assignments", assignment_total(profile)),
+            *(
+                (
+                    f"{outcome}.count",
+                    assignment_measure(profile, outcome, percent=False),
+                )
+                for outcome in OUTCOMES
+            ),
+            *(
+                (
+                    f"{outcome}.percent",
+                    assignment_measure(profile, outcome, percent=True),
+                )
+                for outcome in OUTCOMES
+            ),
+        ]
+        items.append(
+            _lineage_extract_item(f"tamo {assignments_year}", assignment_pairs, locale)
+        )
+    items_html = "\n".join(items)
+    return (
+        '<details class="lineage">\n'
+        f"<summary>{_esc(summary)}</summary>\n"
+        f"<p>{_esc(text(locale, 'lineage_intro'))}</p>\n"
+        f"<ul>\n{items_html}\n</ul>\n"
+        "</details>"
+    )
+
+
+def _sources_section(
+    sources: tuple[SourceRef, ...],
+    locale: Locale,
+    *,
+    profile: SchoolProfile,
+    cover: SiteCoverage,
+) -> str:
     entries = "\n".join(_source_entry(source, locale) for source in sources)
     return _section(
         "sources",
         text(locale, "sources_heading"),
         f"<p>{_esc(text(locale, 'sources_body'))}</p>\n"
-        f'<dl class="sources">\n{entries}\n</dl>',
+        f'<dl class="sources">\n{entries}\n</dl>\n'
+        f"{_lineage_details(profile, cover, locale)}",
     )
 
 
@@ -1328,7 +1445,7 @@ def render_school(
             assignments_supplied=cover.assignments_supplied,
             absenteeism_supplied=cover.absenteeism_supplied,
         ),
-        _sources_section(sources, locale),
+        _sources_section(sources, locale, profile=profile, cover=cover),
         "</main>",
         '<footer>\n<div class="wrap">\n'
         f"<p>{_esc(text(locale, 'footer_no_ranking'))}</p>\n"

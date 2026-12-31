@@ -97,6 +97,8 @@ def test_the_new_copy_ranks_nothing() -> None:
     keys = (
         "landing_title",
         "landing_status",
+        "landing_findings_heading",
+        "landing_findings_body",
         "browse_county_title",
         "browse_district_title",
         "browse_district_description",

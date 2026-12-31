@@ -464,7 +464,7 @@ secret-scan: secret-scan-history secret-scan-tree
 # repo silently reduced a stated scope of 55 tracked Python files to 30.
 SEMGREP_VERSION ?= 1.168.0
 sast:
-	uvx --from semgrep==$(SEMGREP_VERSION) semgrep scan --error --metrics off --config p/python --config p/security-audit .
+	uvx --python 3.12 --from semgrep==$(SEMGREP_VERSION) semgrep scan --error --metrics off --config p/python --config p/security-audit .
 
 # The workflows themselves. Three documents -- docs/audits/threat-model.md
 # (twice) and docs/ROADMAP.md's metrics ledger -- named zizmor as the control

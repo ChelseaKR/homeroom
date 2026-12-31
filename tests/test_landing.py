@@ -263,22 +263,63 @@ def test_the_landing_page_carries_no_script_and_reaches_nowhere(
 
 
 def test_the_landing_page_publishes_no_figure(index: Path) -> None:
-    """The front door lists schools; it does not carry a number about any of them.
+    """The front door lists counties; it carries no uncontextualized school figure.
 
     Every figure on this site sits beside its suppression state, its year, and its
-    source. None of that fits in a list of links, so the rule here is that the
-    list carries no digits at all rather than digits without their context.
+    source. None of that fits in a list of links, so the list carries no digits at
+    all rather than digits without their context.
 
-    One number is allowed, and it is not about any school: how many schools the
-    site publishes, in the status line (ADR 0007). It is taken out by its exact
-    sentence, so a digit anywhere else on the page still fails.
+    Two statewide blocks are allowed, and neither is about any individual school:
+    the build's school-count status line (ADR 0007) and the statewide field-findings
+    callout naming each CDE extract, academic year, and suppression count. Both are
+    taken out by their exact reviewed strings, so a digit anywhere else on the page
+    still fails.
     """
     body = parse(index).body_text
     for locale in LOCALES:
         status = text(locale, "landing_status").format(count=len(SCHOOLS))
+        findings = text(locale, "landing_findings_body")
         assert status in body, locale
-        body = body.replace(status, "")
+        assert findings in body, locale
+        body = body.replace(status, "").replace(findings, "")
     assert not NUMBER.findall(body), body
+
+
+def test_the_landing_page_carries_verified_bilingual_field_findings(
+    index: Path,
+) -> None:
+    """Both locales carry the statewide field-findings callout matching the showcase."""
+    from tests.test_suppression_claims import showcase_table
+
+    rows = showcase_table()
+    gx_total, _, gx_withheld, gx_pct = rows["GX"]
+    ri_total, _, ri_withheld, ri_pct = rows["RI"]
+    ta_total, ta_pub, ta_withheld, _ = rows["TA"]
+    body = parse(index).body_text
+    for locale in LOCALES:
+        heading = text(locale, "landing_findings_heading")
+        findings = text(locale, "landing_findings_body")
+        assert heading in body, locale
+        assert findings in body, locale
+        for expected in (
+            "10,534",
+            "9,860",
+            "674",
+            f"{ta_pub:,}",
+            f"{ta_withheld:,}",
+            f"{10_534 - ta_total:,}",
+            f"{gx_pct}%",
+            f"{gx_withheld:,}",
+            f"{gx_total:,}",
+            f"{ri_pct}%",
+            f"{ri_withheld:,}",
+            f"{ri_total:,}",
+            "779,516",
+            "65,167",
+            "134,755",
+            "154,383",
+        ):
+            assert expected in findings, (locale, expected)
 
 
 def test_a_fixture_landing_page_says_the_data_is_not_real(index: Path) -> None:

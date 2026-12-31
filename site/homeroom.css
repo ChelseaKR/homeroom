@@ -73,6 +73,7 @@ p { margin: 0 0 1rem; max-width: 44rem; }
 .identity dt { color: var(--ink-3); font-size: .9rem; }
 .identity dd { margin: 0; }
 .note { background: var(--note); border: 1px solid var(--rule); padding: 1rem 1.1rem; margin: 0 0 1.5rem; }
+.note h3 { margin-top: 0; color: var(--ink); }
 .note p:last-child { margin-bottom: 0; }
 .note-title { font-weight: 700; }
 .states { margin: 1rem 0 0; display: grid; grid-template-columns: max-content 1fr; gap: .55rem 1.1rem; align-items: baseline; }
@@ -80,7 +81,10 @@ p { margin: 0 0 1rem; max-width: 44rem; }
 .states dd { margin: 0; color: var(--ink-2); }
 .scroll { overflow-x: auto; margin: 0 0 .6rem; }
 table { border-collapse: collapse; width: 100%; min-width: 32rem; }
-caption { text-align: left; color: var(--ink-2); font-size: .95rem; padding: 0 0 .6rem; }
+caption {
+  text-align: left; color: var(--ink-2); font-size: .95rem; padding: 0 0 .6rem;
+  position: sticky; left: 0; max-width: calc(100vw - 2.5rem);
+}
 th, td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
 thead th { border-bottom: 2px solid var(--rule-strong); font-size: .85rem; color: var(--ink-2); font-weight: 600; }
 tbody th { font-weight: 400; }
@@ -108,11 +112,19 @@ td.c-district { border-left-color: var(--rule-strong); }
 .ask { margin: 0 0 1.5rem; }
 .sources dt { font-weight: 600; margin-top: .9rem; }
 .sources dd { margin: 0; color: var(--ink-2); }
+.lineage { background: var(--note); border: 1px solid var(--rule); padding: .8rem 1rem; margin: 1.2rem 0 0; }
+.lineage summary { font-weight: 600; cursor: pointer; color: var(--ink); }
+.lineage p { margin: .7rem 0; color: var(--ink-2); font-size: .93rem; }
+.lineage ul { margin: 0; padding-left: 1.25rem; color: var(--ink-2); font-size: .9rem; }
+.lineage li { margin: .35rem 0; }
+.lineage strong { color: var(--ink); }
+.lineage code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; color: var(--ink); }
 main { padding-bottom: 3rem; }
 footer { border-top: 1px solid var(--rule); background: var(--raised); padding: 1.5rem 0 3rem; }
 footer p { color: var(--ink-2); font-size: .92rem; }
 @media (max-width: 34rem) {
   .identity, .states { grid-template-columns: 1fr; gap: .15rem; }
+  .states dt { white-space: normal; }
   .states dd { margin-bottom: .6rem; }
 }
 
@@ -121,6 +133,7 @@ footer p { color: var(--ink-2); font-size: .92rem; }
 .crumb { margin: 0 0 1rem; }
 
 .langs { display: grid; gap: 2.5rem; margin: 2rem 0; }
+.jump { margin: 0; }
 .county-list { columns: 12rem; column-gap: 2rem; padding-left: 1.3rem; }
 .county-list li { margin: 0 0 .5rem; break-inside: avoid; }
 
@@ -148,6 +161,7 @@ footer p { color: var(--ink-2); font-size: .92rem; }
   .eyebrow { margin-top: 0; }
   .scroll { overflow: visible; }
   table { min-width: 0; }
+  caption { max-width: none; }
   tr, .note, .identity, .states, .sources dd { break-inside: avoid; }
   a { text-decoration: none; }
   .sources a[href]::after { content: " (" attr(href) ")"; word-break: break-all; }
