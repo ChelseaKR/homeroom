@@ -59,6 +59,19 @@ ENROLLMENT_ACCESS_DATE = "2026-08-07"
 """When D2 (cdenroll2526.txt) was acquired. Mirrors PROVENANCE.md; tested for sync."""
 
 ASSIGNMENTS_ACCESS_DATE: str | None = "2026-08-21"
+
+PRIOR_ACCESS_DATES: dict[str, str] = {
+    name: "2027-01-01"
+    for name in (
+        "cdenroll2425.txt",
+        "cdenroll2324-v2.txt",
+        "chronicabsenteeism24.txt",
+        "chronicabsenteeism23.txt",
+        "tamo2223.txt",
+    )
+}
+"""Download date of each prior-year file (#83), by file name, as PROVENANCE.md
+records it. A real build refuses a prior file that is not listed here."""
 """When the D5 file (``tamo2324.txt``) was downloaded and its schema verified
 against the real 2023-24 file. Mirrors PROVENANCE.md; tested for sync.
 

@@ -29,6 +29,11 @@ unstyled, which is what `tests/test_browse.py` resolves rather than matches.
 
 from __future__ import annotations
 
+import re
+import unicodedata
+from collections import Counter
+from dataclasses import dataclass
+
 from homeroom.i18n import OTHER_LOCALE, Locale, text
 from homeroom.profiles import SchoolProfile
 from homeroom.render import (
@@ -309,6 +314,176 @@ def render_district(
         ),
         path=district_page_name(code, locale),
         alternate=_sibling(district_page_name(code, locale), OTHER_LOCALE[locale]),
+        is_fixture=is_fixture,
+        site_url=site_url,
+    )
+
+
+# ---------------------------------------------------------------------------
+# City and ZIP pages (#86): the same schools, grouped by the address CDE
+# publishes. No distance, no map and no neighboring places: this build knows
+# which schools share an address field and nothing more about where they are.
+# ---------------------------------------------------------------------------
+
+LOCATION_KINDS = ("city", "zip")
+
+INDEX = "index"
+NOT_PUBLISHED = "not-published"
+
+#: CDE's virtual-instruction codes worth saying beside an address: a school with
+#: no building, or one that teaches mostly online (corpus/fspubschls.txt).
+VIRTUAL_NOTES = {"F": "location_virtual_full", "V": "location_virtual_primary"}
+
+
+def location_page_name(kind: str, slug: str, locale: Locale) -> str:
+    """The published file name of one city or ZIP page, or of that kind's index."""
+    return f"{kind}/{slug}.{locale}.html"
+
+
+def city_slug(name: str) -> str:
+    """A city's file name. CDE's case variants of one name share it."""
+    ascii_name = (
+        unicodedata.normalize("NFKD", name.casefold())
+        .encode("ascii", "ignore")
+        .decode()
+    )
+    return re.sub(r"[^a-z0-9]+", "-", ascii_name).strip("-")
+
+
+@dataclass(frozen=True)
+class Location:
+    slug: str
+    name: str
+    """The city as CDE most often writes it, or the five-digit ZIP."""
+    schools: tuple[SchoolProfile, ...]
+
+
+def locations(profiles: list[SchoolProfile], kind: str) -> list[Location]:
+    """Every city or ZIP with a published school, then the schools with neither.
+
+    Each school is in exactly one entry. Two different names that would share a
+    file name stop the build rather than merging two places.
+    """
+    grouped: dict[str, list[SchoolProfile]] = {}
+    for profile in profiles:
+        school = profile.school
+        key = school.city.casefold() if kind == "city" else school.zip_code
+        grouped.setdefault(key, []).append(profile)
+    found: dict[str, Location] = {}
+    for key, members in grouped.items():
+        if not key:
+            slug, name = NOT_PUBLISHED, ""
+        elif kind == "zip":
+            slug, name = key, key
+        else:
+            spellings = Counter(p.school.city for p in members)
+            name = min(spellings, key=lambda s: (-spellings[s], s))
+            slug = city_slug(name)
+            if slug in ("", INDEX, NOT_PUBLISHED):
+                raise ValueError(f"city {name!r} has no usable file name")
+        if slug in found:
+            raise ValueError(
+                f"{kind} names {found[slug].name!r} and {name!r} share a file name"
+            )
+        found[slug] = Location(
+            slug=slug,
+            name=name,
+            schools=tuple(
+                sorted(members, key=lambda p: (p.school.name, p.school.cds_code))
+            ),
+        )
+    return sorted(found.values(), key=lambda at: (not at.name, at.name, at.slug))
+
+
+def _location_label(kind: str, at: Location, locale: Locale) -> str:
+    if not at.name:
+        return _esc(text(locale, f"{kind}_not_published"))
+    return _cde(at.name, locale) if kind == "city" else _esc(at.name)
+
+
+def _school_item(kind: str, profile: SchoolProfile, locale: Locale) -> str:
+    """One school in a city or ZIP list, with what tells two of them apart."""
+    school = profile.school
+    details = [_named(locale, "browse_county_heading", county=school.county)]
+    if kind == "city" and school.zip_code:
+        details.append(_esc(school.zip_code))
+    if kind == "zip" and school.city:
+        details.append(_cde(school.city, locale))
+    note = VIRTUAL_NOTES.get(school.virtual_code)
+    if note is not None:
+        details.append(_esc(text(locale, note)))
+    return (
+        f'<li><a href="../{_esc(page_name(school.cds_code, locale))}">'
+        f"{_cde(school.name, locale)}</a> ({', '.join(details)})</li>"
+    )
+
+
+def render_location(
+    kind: str,
+    at: Location,
+    *,
+    locale: Locale,
+    is_fixture: bool,
+    site_url: str | None = None,
+) -> str:
+    """One city's or ZIP's page: the published schools listed at that address."""
+    if at.name:
+        plain = text(locale, f"{kind}_heading").format(place=at.name)
+        heading = (
+            _named(locale, "city_heading", place=at.name)
+            if kind == "city"
+            else _esc(plain)
+        )
+    else:
+        plain = text(locale, f"{kind}_not_published")
+        heading = _esc(plain)
+    items = "\n".join(_school_item(kind, p, locale) for p in at.schools)
+    path = location_page_name(kind, at.slug, locale)
+    return _shell(
+        locale=locale,
+        title=f"{plain} · {text(locale, 'site_name')}",
+        heading=heading,
+        description=f"{plain}. {text(locale, 'location_address_note')}",
+        depth="../",
+        crumb=f'<a href="{INDEX}.{locale}.html">{_esc(text(locale, f"{kind}_all"))}</a>',
+        listing=(
+            f"<p>{_esc(text(locale, 'location_address_note'))}</p>\n"
+            f"<h2>{_esc(text(locale, 'browse_schools_label'))}</h2>\n"
+            f'<ul class="browse-list">\n{items}\n</ul>\n'
+        ),
+        path=path,
+        alternate=_sibling(path, OTHER_LOCALE[locale]),
+        is_fixture=is_fixture,
+        site_url=site_url,
+    )
+
+
+def render_location_index(
+    kind: str,
+    found: list[Location],
+    *,
+    locale: Locale,
+    is_fixture: bool,
+    site_url: str | None = None,
+) -> str:
+    """Every city, or every ZIP, that has a published school."""
+    items = "\n".join(
+        f'<li><a href="{_esc(at.slug)}.{locale}.html">'
+        f"{_location_label(kind, at, locale)}</a></li>"
+        for at in found
+    )
+    plain = text(locale, f"{kind}_index_heading")
+    path = location_page_name(kind, INDEX, locale)
+    return _shell(
+        locale=locale,
+        title=f"{plain} · {text(locale, 'site_name')}",
+        heading=_esc(plain),
+        description=f"{plain}. {text(locale, 'location_address_note')}",
+        depth="../",
+        crumb=f'<a href="../index.html">{_esc(text(locale, "browse_all_counties"))}</a>',
+        listing=f'<ul class="browse-list">\n{items}\n</ul>\n',
+        path=path,
+        alternate=_sibling(path, OTHER_LOCALE[locale]),
         is_fixture=is_fixture,
         site_url=site_url,
     )

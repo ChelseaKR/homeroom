@@ -55,7 +55,7 @@ not happen.
 
 ## What the site publishes
 
-The walkthrough covers 6 page types in 2 languages: 12 rows, every one of them
+The walkthrough covers 8 page types in 2 languages: 16 rows, every one of them
 unwalked. The page types are derived from the published tree rather than
 remembered, and `tests/test_accessibility_review.py` re-derives them, so a page
 type added later and not walked fails the suite instead of being quietly
@@ -66,6 +66,8 @@ skipped.
 | Landing page | The front door. One document holding both languages side by side: `<html lang="en">` with a `lang="es"` section under it, and 58 county links in each | `site/index.html` |
 | County page | The 116 pages naming the districts in one county | `site/county/01.en.html`, `site/county/01.es.html` |
 | District page | The 2,118 pages naming the schools in one district | `site/district/0110017.en.html`, `site/district/0110017.es.html` |
+| City page | The 2,012 pages listing the schools at each of 1,005 cities, with an index | `site/city/davis.en.html`, `site/city/davis.es.html` |
+| ZIP code page | The 2,990 pages listing the schools in each of 1,494 ZIP codes, with an index | `site/zip/95616.en.html`, `site/zip/95616.es.html` |
 | School page | The product: identity, ten data tables in scrolling regions, coverage, sources | `site/57726786056246.en.html`, `site/57726786056246.es.html` |
 | Ask page | The only page on the site that carries a script (ADR 0003): a form, a polite live region, and citations | `site/ask/57726786056246.en.html`, `site/ask/57726786056246.es.html` |
 | Missing page | What any address with no page answers with, status 404. One document holding both languages, like the landing page, and the only page whose links and stylesheet all start at the site root | `site/404.html` |
@@ -296,6 +298,44 @@ that matters: the longest of these lists 994 schools.
      names, which really are English, are read as English.
    - Failure: either one read in the other's phonemes.
 
+## City page
+
+`site/city/davis.en.html` and `site/city/davis.es.html`, reached from
+`site/city/index.en.html`. Added 2027-01-01.
+
+1. **A long list by keyboard (SC 2.1.1, 2.4.3).** Walk the largest city
+   (`site/city/los-angeles.en.html`, 562 schools) with Tab alone.
+   - Pass: you can leave the list without Tabbing through every school.
+   - Failure: the only way past the list is one Tab press per school.
+
+2. **The list read aloud (SC 1.3.1).** Listen to the start of the school list.
+   - Pass: the screen reader states the list and its item count first, and each
+     item reads the school name before its county and ZIP code.
+   - Failure: no count, or the details run into the next school's name.
+
+3. **Languages (SC 3.1.2).** Read the Spanish page's heading and one item.
+   - Pass: Spanish words are read as Spanish, and the city and school names,
+     which really are English, as English.
+   - Failure: either one read in the other's phonemes.
+
+## ZIP code page
+
+`site/zip/95616.en.html` and `site/zip/95616.es.html`, reached from
+`site/zip/index.en.html`. Added 2027-01-01.
+
+1. **The index by keyboard (SC 2.1.1, 2.4.3).** Open `site/zip/index.en.html`,
+   1,494 ZIP codes, and find 95616.
+   - Pass: the browser's find or the skip link gets you there.
+   - Failure: the only way is Tabbing through every ZIP code before it.
+
+2. **Link purpose (SC 2.4.4).** List the links with the screen reader.
+   - Pass: a link that is only a ZIP code is understood from the page's heading.
+   - Failure: the numbers are read in a way that cannot be told apart.
+
+3. **Reflow (SC 1.4.10).** Open a ZIP page at 320 CSS pixels.
+   - Pass: each school and its details wrap with no sideways scrolling.
+   - Failure: any part of the list needs sideways scrolling.
+
 ## School page
 
 `site/57726786056246.en.html` and `site/57726786056246.es.html`. Ten data
@@ -515,6 +555,10 @@ and 1.4.10 at 320 CSS pixels and 400% zoom.
 | County page | Spanish (`es`) | UNMET | UNMET | UNMET | — | — | — |
 | District page | English (`en`) | UNMET | UNMET | UNMET | — | — | — |
 | District page | Spanish (`es`) | UNMET | UNMET | UNMET | — | — | — |
+| City page | English (`en`) | UNMET | UNMET | UNMET | — | — | — |
+| City page | Spanish (`es`) | UNMET | UNMET | UNMET | — | — | — |
+| ZIP code page | English (`en`) | UNMET | UNMET | UNMET | — | — | — |
+| ZIP code page | Spanish (`es`) | UNMET | UNMET | UNMET | — | — | — |
 | School page | English (`en`) | UNMET | UNMET | UNMET | — | — | — |
 | School page | Spanish (`es`) | UNMET | UNMET | UNMET | — | — | — |
 | Ask page | English (`en`) | UNMET | UNMET | UNMET | — | — | — |

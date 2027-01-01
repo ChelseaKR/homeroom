@@ -47,6 +47,7 @@ from homeroom.context import (
     EnrollmentContext,
 )
 from homeroom.enrollment import GRADE_COLUMNS, TOTAL_CATEGORY
+from homeroom.history import History, PriorYear
 from homeroom.i18n import (
     LOCALE_NAMES,
     OTHER_LOCALE,
@@ -633,12 +634,64 @@ def _coverage_note(locale: Locale, cover: SiteCoverage) -> str:
     return f'<p class="coverage-note">{_esc(note)}</p>'
 
 
+def _by_year_table(
+    *,
+    locale: Locale,
+    profile: SchoolProfile,
+    figure: str,
+    year: str,
+    current: tuple[Measure, Measure, Measure],
+    priors: tuple[PriorYear, ...],
+    unit: str = "",
+) -> str:
+    """One total figure across years, each row copied from that year's file (#83).
+
+    No change, arrow or average: the page states what each file says (ADR 0002).
+    Empty, and so absent from the page, when the build was given no prior file.
+    """
+    if not priors:
+        return ""
+    cds = profile.school.cds_code
+    rows = [(year, current)] + [
+        (p.academic_year, (p.school(cds), p.district(cds), p.state)) for p in priors
+    ]
+    body = "\n".join(
+        f'<tr><th scope="row">{_esc(row_year)}</th>'
+        + "".join(
+            _measure_cell(measure, locale, scope, unit=unit)
+            for measure, scope in zip(
+                cells, ("school", "district", "state"), strict=True
+            )
+        )
+        + "</tr>"
+        for row_year, cells in rows
+    )
+    caption = text(locale, "caption_by_year").format(
+        figure=figure, school=profile.school.name
+    )
+    head = "".join(
+        f'<th scope="col">{_esc(text(locale, key))}</th>'
+        for key in ("col_year", "col_this_school", "col_district", "col_state")
+    )
+    return (
+        f"\n<p>{_esc(text(locale, 'history_note'))}</p>\n"
+        f'<section class="scroll" tabindex="0" aria-label="{_esc(caption)}">\n'
+        "<table>\n"
+        f"<caption>{_esc(caption)}</caption>\n"
+        f"<thead><tr>{head}</tr></thead>\n"
+        f"<tbody>\n{body}\n</tbody>\n"
+        "</table>\n"
+        "</section>"
+    )
+
+
 def _students_section(
     profile: SchoolProfile,
     locale: Locale,
     cover: SiteCoverage,
     district: AggregateFigures,
     state: AggregateFigures,
+    priors: tuple[PriorYear, ...] = (),
 ) -> str:
     caption = text(locale, "caption_total").format(
         school=profile.school.name, year=profile.academic_year
@@ -660,7 +713,16 @@ def _students_section(
     return _section(
         "students",
         text(locale, "students_heading"),
-        f"{table}\n{_coverage_note(locale, cover)}",
+        f"{table}"
+        + _by_year_table(
+            locale=locale,
+            profile=profile,
+            figure=text(locale, "students_heading"),
+            year=profile.academic_year,
+            current=(profile.total_enrollment, district.total, state.total),
+            priors=priors,
+        )
+        + f"\n{_coverage_note(locale, cover)}",
     )
 
 
@@ -731,6 +793,7 @@ def _absenteeism_section(
     cover: SiteCoverage,
     district: AbsenteeismAggregate,
     state: AbsenteeismAggregate,
+    priors: tuple[PriorYear, ...] = (),
 ) -> str:
     """The first masked-heavy measure this project publishes end to end (M3).
 
@@ -766,7 +829,20 @@ def _absenteeism_section(
     )
     blocks: list[str] = [
         f"<p>{_esc(text(locale, 'absenteeism_intro'))}</p>",
-        total_table,
+        total_table
+        + _by_year_table(
+            locale=locale,
+            profile=profile,
+            figure=text(locale, "absenteeism_heading"),
+            year=year,
+            current=(
+                profile.chronic_absenteeism_rate,
+                district.category(TOTAL_CATEGORY),
+                state.category(TOTAL_CATEGORY),
+            ),
+            priors=priors,
+            unit="%",
+        ),
     ]
     for family, codes in ABSENTEEISM_SUBGROUP_FAMILIES.items():
         caption = text(locale, "caption_absenteeism_groups").format(
@@ -802,6 +878,7 @@ def _assignments_section(
     cover: SiteCoverage,
     district: AssignmentAggregate,
     state: AssignmentAggregate,
+    priors: tuple[PriorYear, ...] = (),
 ) -> str:
     """Teacher assignment monitoring (D5, ADR 0005), on this school's own terms.
 
@@ -842,7 +919,15 @@ def _assignments_section(
     )
     blocks: list[str] = [
         f"<p>{_esc(text(locale, 'assignments_intro'))}</p>",
-        total_table,
+        total_table
+        + _by_year_table(
+            locale=locale,
+            profile=profile,
+            figure=text(locale, "assignments_total_label"),
+            year=year,
+            current=(assignment_total(profile), district.total, state.total),
+            priors=priors,
+        ),
     ]
     for caption_key, percent in (
         ("caption_assignments_counts", False),
@@ -1007,6 +1092,7 @@ def _lineage_details(
     profile: SchoolProfile,
     cover: SiteCoverage,
     locale: Locale,
+    history: History,
 ) -> str:
     """Expandable zero-JS cell-state and CDE source lineage inspector."""
     cds = profile.school.cds_code
@@ -1066,6 +1152,17 @@ def _lineage_details(
         items.append(
             _lineage_extract_item(f"tamo {assignments_year}", assignment_pairs, locale)
         )
+    for extract, code, priors in (
+        ("cdenroll", TOTAL_CATEGORY, history.enrollment),
+        ("chronicabsenteeism", TOTAL_CATEGORY, history.absenteeism),
+        ("tamo", "total_assignments", history.assignments),
+    ):
+        items.extend(
+            _lineage_extract_item(
+                f"{extract} {p.academic_year}", [(code, p.school(cds))], locale
+            )
+            for p in priors
+        )
     items_html = "\n".join(items)
     return (
         '<details class="lineage">\n'
@@ -1082,6 +1179,7 @@ def _sources_section(
     *,
     profile: SchoolProfile,
     cover: SiteCoverage,
+    history: History,
 ) -> str:
     entries = "\n".join(_source_entry(source, locale) for source in sources)
     return _section(
@@ -1089,7 +1187,7 @@ def _sources_section(
         text(locale, "sources_heading"),
         f"<p>{_esc(text(locale, 'sources_body'))}</p>\n"
         f'<dl class="sources">\n{entries}\n</dl>\n'
-        f"{_lineage_details(profile, cover, locale)}",
+        f"{_lineage_details(profile, cover, locale, history)}",
     )
 
 
@@ -1359,6 +1457,7 @@ def render_school(
     assignment_context: AssignmentContext | None = None,
     ask_href: str | None = None,
     site_url: str | None = None,
+    history: History | None = None,
 ) -> str:
     """One school, one language, as a complete standalone HTML document.
 
@@ -1380,6 +1479,7 @@ def render_school(
     the page is byte-identical to one rendered before there was an origin to
     name, which is the honest output for a build nobody has said where to host.
     """
+    history = history if history is not None else History()
     school = profile.school
     district = (
         context.for_district(school.cds_code)
@@ -1418,13 +1518,18 @@ def render_school(
         _identity(profile, locale),
         *([_ask_link(locale, ask_href)] if ask_href else []),
         _how_to_read(locale),
-        _students_section(profile, locale, cover, district, state),
+        _students_section(profile, locale, cover, district, state, history.enrollment),
         _grades_section(profile, locale, cover, district, state),
         _groups_section(profile, locale, cover, district, state),
         *(
             [
                 _absenteeism_section(
-                    profile, locale, cover, absenteeism_district, absenteeism_state
+                    profile,
+                    locale,
+                    cover,
+                    absenteeism_district,
+                    absenteeism_state,
+                    history.absenteeism,
                 )
             ]
             if cover.absenteeism_supplied
@@ -1433,7 +1538,12 @@ def render_school(
         *(
             [
                 _assignments_section(
-                    profile, locale, cover, assignment_district, assignment_state
+                    profile,
+                    locale,
+                    cover,
+                    assignment_district,
+                    assignment_state,
+                    history.assignments,
                 )
             ]
             if cover.assignments_supplied
@@ -1445,7 +1555,9 @@ def render_school(
             assignments_supplied=cover.assignments_supplied,
             absenteeism_supplied=cover.absenteeism_supplied,
         ),
-        _sources_section(sources, locale, profile=profile, cover=cover),
+        _sources_section(
+            sources, locale, profile=profile, cover=cover, history=history
+        ),
         "</main>",
         '<footer>\n<div class="wrap">\n'
         f"<p>{_esc(text(locale, 'footer_no_ranking'))}</p>\n"

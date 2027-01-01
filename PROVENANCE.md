@@ -44,6 +44,25 @@ Rules:
   as a survey rather than an acquisition for exactly that reason; acquiring either source is
   still a person's step.
 
+## Prior-year files (#83)
+
+Earlier vintages of D2, D3 and D5, used only for the total figures by year. All
+were downloaded in a browser on 2027-01-01 from the download page named in the
+table above for their source, and saved in `data/raw/` under CDE's file name.
+Data rows exclude the header.
+
+- D2 2024-25, `cdenroll2425.txt`, 32,068,521 bytes, 269,158 data rows.
+- D2 2023-24, `cdenroll2324-v2.txt`, 31,885,520 bytes, 267,762 data rows.
+- D3 2023-24, `chronicabsenteeism24.txt`, 33,952,486 bytes, 343,602 data rows.
+- D3 2022-23, `chronicabsenteeism23.txt`, 33,317,660 bytes, 343,652 data rows.
+  Both D3 files carry reporting-category codes the 2024-25 file does not (`GZ`,
+  `GRKN`, `GRK8`), each defined on CDE's file structure page.
+- D5 2022-23, `tamo2223.txt`, 238,272,944 bytes, 1,520,856 data rows. It differs
+  from 2023-24 in spelling: a byte-order mark, `ALL`/`Y`/`N` for Charter School
+  and DASS, and `NULL` as the school code on district rows.
+
+Whether CDE warns against comparing these years has not been reviewed.
+
 ## Source register (machine readable)
 
 The table above is the record a person reads. This block is the same facts in a

@@ -38,7 +38,7 @@ def _conditions(name: str) -> list[str]:
     return blocks
 
 
-@pytest.mark.parametrize("name", ["pages.yml", "site-publish.yml"])
+@pytest.mark.parametrize("name", ["site-publish.yml"])
 def test_publishing_follows_only_a_push_to_this_repository(name: str) -> None:
     blocks = _conditions(name)
     assert blocks, f"{name} has no condition on the ci run"

@@ -42,9 +42,9 @@ flowchart LR
 | Operational metric | Verified figure | Enforcement gate |
 |---|---|---|
 | Active public schools profiled | 10,534 schools across 1,059 districts (1,048 distinct names) and 58 counties (1,238 charters) | `src/homeroom/directory.py`, `src/homeroom/profiles.py` |
-| Committed HTML corpus (`site/`) | 21,069 root HTML pages (10,534 schools x 2 locales + `index.html`), plus `404.html`, 2,234 county/district browse pages, and 2 opt-in ask pages | `tests/test_published_site.py`, `make publish-limits` |
+| Committed HTML corpus (`site/`) | 21,069 root HTML pages (10,534 schools x 2 locales + `index.html`), plus `404.html`, 2,234 county/district browse pages, 5,002 city and ZIP code pages, and 2 opt-in ask pages | `tests/test_published_site.py`, `make publish-limits` |
 | Client-side JavaScript on rendered school pages | Zero client scripts on rendered school pages; inline `<details class="lineage">` cell-state provenance runs natively with zero network requests | `tests/test_pages.py`, `tools/ask-optin.mjs` |
-| Bilingual catalog parity (English and Spanish) | 249 keys per locale, 498 strings total, zero untranslated keys or placeholder drift | `tests/test_i18n.py` |
+| Bilingual catalog parity (English and Spanish) | 263 keys per locale, 526 strings total, zero untranslated keys or placeholder drift | `tests/test_i18n.py` |
 | Build and dataset determinism | Twice-build SHA-256 file-digest equality and byte-reproducible `.tar.gz` dataset release | `make determinism`, `tests/test_export.py` |
 | Accessibility, markup, and security gates | WCAG 2.2 AA `axe-core` + `html-validate` + >= 7:1 palette contrast + `semgrep` + `zizmor` + `pip-audit` + `npm audit` + `gitleaks` | `make verify` (`tests/test_ci_parity.py`) |
 
@@ -267,7 +267,7 @@ coverage in the next three columns. Birch Lane Elementary in Davis Joint Unified
 renders from the acquired files in English and Spanish, publishing 36 of its 40
 figures (30 counts and 6 genuine zeros) and stating in words, for the other four,
 that the state published nothing.
-Every user-visible string exists in both languages: 249 keys per locale, zero
+Every user-visible string exists in both languages: 263 keys per locale, zero
 present in one and missing from the other, enforced by test. The renderer's pages
 carry no script and no account, and reach nothing off this origin: since
 2026-09-18 each school, county, district and landing page links a single
@@ -402,14 +402,16 @@ The site is rendered here and committed to `site/`, because it cannot be built
 in CI: the acquired CDE files never enter git and nothing in CI fetches them.
 The workflow in `.github/workflows/site-publish.yml` publishes that directory
 to the S3 origin behind CloudFront and builds nothing
-(`.github/workflows/pages.yml` did the same to GitHub Pages until 2026-11-17,
-and still keeps the rollback copy there), so the bytes reviewed in a pull
-request are the bytes served,
+(GitHub Pages did this until 2026-11-17 and kept a rollback copy until
+2027-01-01, ADR 0009), so the bytes reviewed in a pull request are the bytes
+served,
 and `tests/test_published_site.py` gates them in `make verify` on a machine with
 no acquired file present.
 
 Publishing every school put a number on that trade, and then the number started
-making decisions. `site/` is 953.7 MB across 23,312 files, against the 1 GB
+making decisions. On 2027-01-01 `site/` is 1,117.2 MB across 28,315 files, and
+GitHub Pages no longer receives it (ADR 0009). Before that it was 953.7 MB
+across 23,312 files, against the 1 GB
 GitHub Pages allows a published site — 95.4% of the cap, as
 `make publish-limits` (`homeroom.publish_limits`, the same measurement
 `make publish` and `tests/test_published_limits.py` use) reported it on
@@ -467,11 +469,9 @@ private S3 bucket behind CloudFront with Origin Access Control, published by
 what it costs at this size (about two cents a month) and what the new ceilings
 are (no total-size limit at all) both measured. **The move was made on
 2026-11-17** (ADR 0008): `homeroom.chelseakr.com` resolves to the CloudFront
-distribution, `deploy/site/served-by` says `cloudfront`, and the tree's budget
-is back at 90% for any return to Pages. `.github/workflows/pages.yml` still
-deploys every tree that fits under the Pages ceiling, which is what makes the
-rollback one DNS record. `deploy/site/README.md` is the applied record and
-carries the rollback, with what to check after each step.
+distribution and `deploy/site/served-by` says `cloudfront`. The GitHub Pages
+rollback copy was retired on 2027-01-01 (ADR 0009); going back is a revert on
+main. `deploy/site/README.md` is the applied record.
 
 That limit is written down for a build to read, in
 `src/homeroom/publish_limits.py`: the published tree against the Pages ceiling,

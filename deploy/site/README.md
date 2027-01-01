@@ -25,15 +25,10 @@ DNS switch, the flip of `served-by`, and the rollback -- with what each
 should print and what the run found wrong in them. This file is the record
 and the reasoning.
 
-GitHub Pages no longer serves families. It is the rollback copy:
-`.github/workflows/pages.yml` still deploys every tree that fits under the
-Pages ceiling after ci succeeds on main, beside
-`.github/workflows/site-publish.yml`, which syncs the same commit to the
-bucket. Going back is one DNS record ("Rolling back", below).
-
-`template.yaml` is what the stack is, including the page for a missing
-address that was added later the same day ("Prepared, not applied", below, which
-keeps its name and now records the date it was applied).
+There is no rollback copy. GitHub Pages stopped receiving the site on
+2027-01-01 (ADR 0009); `.github/workflows/site-publish.yml` is the only
+publisher. Going back is a revert on main ("Rolling back", below). Passages
+below that mention `pages.yml` describe the cutover as it was run.
 
 ## As applied
 
@@ -47,7 +42,7 @@ keeps its name and now records the date it was applied).
 | Publish | `.github/workflows/site-publish.yml`, GitHub OIDC, no stored key, as the role `homeroom-site-publish` |
 | DNS | Route 53 zone `chelseakr.com`: `homeroom.chelseakr.com` is a CNAME to the distribution's name, TTL 60 |
 | The switch | `deploy/site/served-by`, which says `cloudfront` |
-| Rollback copy | GitHub Pages, kept current by `pages.yml` while the tree is under 1 GB |
+| Rolling back | revert on main; superseded objects are kept 30 days (ADR 0009) |
 
 The parameters as applied:
 
@@ -654,49 +649,14 @@ makes the rollback one step, and none of them costs anything to keep.
 
 ## Rolling back
 
-The rollback is one DNS record, and it is one record because of step 3: while
-both workflows are armed, GitHub Pages has been receiving every commit the
-whole time, so it is already serving the current site.
+Revert the commit on main. ci runs, `site-publish.yml` syncs the previous tree
+and invalidates the distribution.
 
-**1. Point the CNAME back** at `chelseakr.github.io`.
+*Check:* `python3 tools/verify_live_site.py --skip-rebuild --sample 0` passes.
 
-*Check:* `dig +short homeroom.chelseakr.com` is `chelseakr.github.io.`, then
-`python3 tools/verify_live_site.py --skip-rebuild --sample 0` — again with no
-`--url`, and again passing, because the sentinel grades whatever the domain
-resolves to.
-
-**2. If HTTPS fails after the record changes, this is why.** GitHub provisions
-a Let's Encrypt certificate for the custom domain and renews it by checking
-that the domain points at GitHub. While DNS points at CloudFront, that check
-fails and the certificate eventually lapses. Rolling back after it has lapsed
-means HTTP works and HTTPS does not for as long as re-provisioning takes — and
-`Strict-Transport-Security` means a browser that has seen the header will not
-fall back to HTTP. That is the whole reason `HstsMaxAgeSeconds` is a parameter
-and the reason to deploy it at 300 first.
-
-If it happens: point DNS back, then in the repository's Settings → Pages remove
-the custom domain and re-add it, which forces re-provisioning; watch
-`curl -sI https://homeroom.chelseakr.com/` until it answers. A rollback done
-inside the certificate's remaining validity avoids all of this.
-
-**3. Nothing else has to happen.** The AWS side can stay up indefinitely: it
-costs about two cents a month and it keeps a verified second copy of the site.
-Tear it down only when the decision is settled, and in this order:
-
-```sh
-gh variable delete SITE_S3_BUCKET                  # disarms site-publish.yml first
-gh variable delete SITE_CLOUDFRONT_DISTRIBUTION_ID
-gh variable delete SITE_PUBLISH_ROLE_ARN
-gh variable delete SITE_AWS_REGION
-aws cloudformation delete-stack --stack-name homeroom-site --region us-west-2
-```
-
-Unsetting the variables first is not cosmetic: with them still set, the next
-merge to main starts a publish into a bucket that is being deleted. The bucket
-itself is `Retain` and survives the delete; emptying it
-(`aws s3 rm s3://<bucket> --recursive`) is a separate, deliberate step, and
-because the bucket is versioned that leaves delete markers until the 30-day
-lifecycle rule expires them.
+The bucket is versioned and the template keeps superseded objects for 30 days,
+so a single object can also be restored by hand. Pointing DNS back at GitHub
+Pages is no longer a rollback: that copy stopped on 2027-01-01 (ADR 0009).
 
 ## What changes for `tools/verify_live_site.py`
 
@@ -743,7 +703,7 @@ keeps the rollback copy.
 
 ## Cost, measured
 
-The byte counts here were measured on `site/` on 2026-09-05. The rates are
+The byte counts here were measured on `site/` on 2027-01-01. The rates are
 AWS's published list prices for `us-west-2` as understood when this was
 written; re-read the pricing pages before relying on a total. The distinction
 matters the way PROVENANCE.md's does: the arithmetic is measured, the unit
@@ -751,31 +711,31 @@ prices are not.
 
 | | Measured | At list price |
 |---|---|---|
-| Objects | 23,313 | — |
-| Bytes of content | 984,509,242 (0.917 GiB) | **$0.023/month** S3 Standard @ $0.023/GB-month |
-| Superseded versions, worst case | one full generation for 30 days | +$0.023/month |
-| A full republish | 23,313 PUTs | **$0.117** @ $0.005/1,000 |
+| Objects | 28,315 | — |
+| Bytes of content | 1,117,174,490 (1.041 GiB) | **$0.026/month** S3 Standard @ $0.023/GB-month |
+| Superseded versions, worst case | one full generation for 30 days | +$0.026/month |
+| A full republish | 28,315 PUTs | **$0.142** @ $0.005/1,000 |
 | An invalidation | 1 path (`/*`) | **$0.000** — 1,000 paths/month are free |
 | Origin fetches (S3 → CloudFront) | cache misses only | **$0.000** — AWS does not charge for this transfer |
 | Daily live sentinel | 9.37 MB, 210 requests | within the free tier |
-| A full `--sample 0` verification | 985 MB, 23,313 requests | within the free tier |
+| A full `--sample 0` verification | 1,118 MB, 28,315 requests | within the free tier |
 
-The steady state is **about two cents a month plus twelve cents per full
+The steady state is **about two cents a month plus fourteen cents per full
 republish**, and CloudFront's always-free tier (1 TB out and 10,000,000
 requests per month, not a 12-month trial) absorbs the serving.
 
 One thing to measure now that it is running, because it decides how often
-that twelve cents is paid. `site-publish.yml` runs on every commit ci passes
+that fourteen cents is paid. `site-publish.yml` runs on every commit ci passes
 on main, whether or not the commit touched `site/`. `aws s3 sync` uploads a
 file whose local modification time is newer than the object's, and a fresh
 checkout's files are all newer, so each run is expected to be a full
-republish: twelve cents, and one more superseded generation kept for 30 days.
+republish: fourteen cents, and one more superseded generation kept for 30 days.
 The workflow's header says as much. It has not been measured on a second run;
 the first publish after this record is where to read it.
 
-`du -sm site` says 996 and the table says 984,509,242 bytes, and both are
-right: `du` counts 4 KiB filesystem blocks, and 23,313 small files carry about
-57 MiB of block slack that does not exist in a bucket. S3 bills content.
+`du -sm site` says 1122 and the table says 1,117,174,490 bytes, and both are
+right: `du` counts 4 KiB filesystem blocks, and 28,315 small files carry about
+56 MiB of block slack that does not exist in a bucket. S3 bills content.
 (Re-measured 2026-09-17, after Google Analytics added a script tag and a note to
 every page and `analytics.js` to the root, and again on 2026-09-18 after the front
 door gained its two-line link to the source, 436 bytes. The two tables' counts
@@ -784,13 +744,14 @@ the teaching-assignment section and the search titles on every school page and
 moved the stylesheet into `homeroom.css`, once more the same day when the
 missing page, `404.html`, added one file of 2,964 bytes, and again when inline
 cell-state provenance landed on every school page and statewide field findings
-on the front door; the traffic paragraph
+on the front door, and on 2027-01-01 with city and ZIP pages and prior-year
+totals; the traffic paragraph
 below was not.)
 
 **What the traffic actually is: unknown, and unmeasurable from here.** GitHub
 Pages gave the owner no access log, and this stack turns CloudFront logging
 off on purpose (above). So the honest statement is the headroom rather than the
-usage. A school page averages 40,163 bytes uncompressed and the pages carry no
+usage. A school page averages 51,261 bytes uncompressed and the pages carry no
 external asset, so one page view is one request; the free tier's 10,000,000
 requests bind before its 1 TB does, at roughly **10 million page views a
 month**. Past that, a further million page views is about 40 GB, or **$3.40**
@@ -812,8 +773,8 @@ limits, and the site is nowhere near any of them:
 
 | Limit | Value | This site |
 |---|---|---|
-| S3 total bucket size, object count | none | 985 MB, 23,313 objects |
-| S3 maximum object size | 5 TiB | 1,821,378 bytes (`sitemap.xml`, the largest file) |
+| S3 total bucket size, object count | none | 1,118 MB, 28,315 objects |
+| S3 maximum object size | 5 TiB | 2,196,912 bytes (`sitemap.xml`, the largest file) |
 | S3 single-PUT size (the CLI multiparts above 8 MiB) | 5 GiB | as above |
 | CloudFront maximum object size for a GET | 30 GB | as above |
 | CloudFront alternate domain names per distribution | 100 | 1 |
@@ -823,12 +784,12 @@ limits, and the site is nowhere near any of them:
 
 So the binding constraint stops being bytes and becomes money, and the money is
 two cents a month. Publishing the ask layer for every school — the thing that
-does not fit today — would take the origin to 1.09 GiB and about $0.027 a
+does not fit today — would take the origin to about 1.32 GiB and $0.033 a
 month.
 
 **Cloudflare Pages was not an option** on its free plan, and not marginally:
-the free plan caps a site at **20,000 files**, and `site/` is **23,313**. The
-site is over that limit by 3,313 files, was over it before this question was
+the free plan caps a site at **20,000 files**, and `site/` is **28,315**. The
+site is over that limit by 8,315 files, was over it before this question was
 asked, and the county and district pages that made the site navigable are
 2,234 of them.
 Its 25 MiB per-file limit would have been fine; the file count is what rules it

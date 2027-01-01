@@ -10,6 +10,7 @@ guess. Source: PROVENANCE.md D1.
 from __future__ import annotations
 
 import csv
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +22,7 @@ REQUIRED_COLUMNS = (
     "District",
     "School",
     "City",
+    "Zip",
     "Charter",
     "Virtual",
     "GSserved",
@@ -41,6 +43,8 @@ class School:
     charter: bool
     virtual_code: str
     grades_served: str
+    zip_code: str = ""
+    """The five-digit ZIP of the school's street address, or "" if none is published."""
 
     @property
     def active(self) -> bool:
@@ -55,6 +59,19 @@ def _clean(value: str | None) -> str:
     text = (value or "").strip()
     # CDE uses "No Data" as an explicit placeholder in several columns.
     return "" if text == "No Data" else text
+
+
+_ZIP = re.compile(r"(\d{5})(-\d{4})?")
+
+
+def _zip_code(value: str | None, *, where: str) -> str:
+    text = _clean(value)
+    if not text:
+        return ""
+    match = _ZIP.fullmatch(text)
+    if match is None:
+        raise DirectoryDriftError(f"{where}: Zip {text!r} is not a ZIP code")
+    return match.group(1)
 
 
 def parse_directory(path: Path) -> Iterator[School]:
@@ -89,6 +106,7 @@ def parse_directory(path: Path) -> Iterator[School]:
                 charter=_clean(row.get("Charter")) == "Y",
                 virtual_code=_clean(row.get("Virtual")),
                 grades_served=_clean(row.get("GSserved")),
+                zip_code=_zip_code(row.get("Zip"), where=f"{path.name} {cds}"),
             )
 
 

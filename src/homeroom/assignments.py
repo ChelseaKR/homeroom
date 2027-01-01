@@ -258,6 +258,11 @@ def _cds(county: str, district: str, school: str, *, where: str) -> str:
     return code
 
 
+#: The 2022-23 file spells Charter School and DASS the way D2 does. The same
+#: three states as the 2023-24 words, so they are read as those words.
+EARLIER_SPELLINGS = {"ALL": "All", "Y": "Yes", "N": "No"}
+
+
 def _checked(value: str, known: frozenset[str], *, field: str, where: str) -> str:
     if value not in known:
         raise AssignmentDriftError(
@@ -272,7 +277,7 @@ def parse_assignments(path: Path) -> Iterator[AssignmentRow]:
     Aggregate rows (state, county, district) are yielded with the level that
     produced them rather than being dropped or disguised as schools.
     """
-    with path.open(encoding="utf-8", errors="replace", newline="") as handle:
+    with path.open(encoding="utf-8-sig", errors="replace", newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
         header = reader.fieldnames or []
         missing = [column for column in REQUIRED_COLUMNS if column not in header]
@@ -290,13 +295,19 @@ def parse_assignments(path: Path) -> Iterator[AssignmentRow]:
                 where=where,
             )
             charter = _checked(
-                (row.get(CHARTER_COLUMN) or "").strip(),
+                EARLIER_SPELLINGS.get(
+                    (row.get(CHARTER_COLUMN) or "").strip(),
+                    (row.get(CHARTER_COLUMN) or "").strip(),
+                ),
                 KNOWN_CHARTER_VALUES,
                 field=CHARTER_COLUMN,
                 where=where,
             )
             dass = _checked(
-                (row.get(DASS_COLUMN) or "").strip(),
+                EARLIER_SPELLINGS.get(
+                    (row.get(DASS_COLUMN) or "").strip(),
+                    (row.get(DASS_COLUMN) or "").strip(),
+                ),
                 KNOWN_DASS_VALUES,
                 field=DASS_COLUMN,
                 where=where,
@@ -328,6 +339,10 @@ def parse_assignments(path: Path) -> Iterator[AssignmentRow]:
             county = (row.get("County Code") or "").strip()
             district = (row.get("District Code") or "").strip()
             school = (row.get("School Code") or "").strip()
+            # The 2022-23 file writes a district row's absent school code as
+            # "NULL". Only there: a school row that says it is still drift.
+            if level == DISTRICT_LEVEL and school == "NULL":
+                school = ""
             cds = _cds(county, district, school, where=where)
             yield AssignmentRow(
                 academic_year=(row.get("Academic Year") or "").strip(),

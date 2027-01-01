@@ -324,13 +324,17 @@ def _assignment_rows(
 
 def _absenteeism_rows(
     absenteeism_path: Path,
+    also_known: frozenset[str] = frozenset(),
 ) -> tuple[str, dict[str, dict[str, AbsenteeismRow]]]:
     """School-level D3 rows keyed by CDS code then category, plus the academic
     year. Mirrors :func:`_school_rows`, D2's own version of the same join."""
     years: set[str] = set()
     by_school: dict[str, dict[str, AbsenteeismRow]] = {}
     for row in parse_absenteeism(absenteeism_path):
-        if row.category not in ABSENTEEISM_CATEGORY_NAMES:
+        if (
+            row.category not in ABSENTEEISM_CATEGORY_NAMES
+            and row.category not in also_known
+        ):
             raise ProfileDriftError(
                 f"{absenteeism_path.name}: Reporting Category {row.category!r} has "
                 "no reviewed display name; upstream added a code this project has "

@@ -229,8 +229,8 @@ def published_paths() -> list[str]:
     return relatives
 
 
-#: Directories holding a page per county or per district (`homeroom/browse.py`).
-BROWSE_DIRECTORIES = ("county/", "district/")
+#: Directories holding a page per county, district, city or ZIP (`homeroom/browse.py`).
+BROWSE_DIRECTORIES = ("county/", "district/", "city/", "zip/")
 
 
 def is_school_page(relative: str) -> bool:

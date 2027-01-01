@@ -44,7 +44,12 @@ from homeroom.artifacts import (
     ENROLLMENT_ACCESS_DATE,
 )
 from homeroom.assignments import OUTCOME_NAMES, OUTCOMES
-from homeroom.browse import BROWSE_STYLE, county_page_name, district_page_name
+from homeroom.browse import (
+    BROWSE_STYLE,
+    county_page_name,
+    district_page_name,
+    location_page_name,
+)
 from homeroom.context import (
     AbsenteeismAggregate,
     AggregateFigures,
@@ -1661,6 +1666,13 @@ def test_the_sitemap_lists_every_indexable_page_and_nothing_else(hosted: Path) -
             for code in district_codes
             for locale in LOCALES
         }
+        # The fixture schools share one city and one ZIP (#86).
+        | {
+            f"{HOSTED_ORIGIN}/{location_page_name(kind, slug, locale)}"
+            for kind, slug in (("city", "davis"), ("zip", "95616"))
+            for slug in (slug, "index")
+            for locale in LOCALES
+        }
     )
     assert listed == expected
 
@@ -2109,6 +2121,8 @@ def test_the_roadmap_states_how_many_pages_the_accessibility_gate_reads() -> Non
         "build/site-offline/ask",
         "build/site-offline/county",
         "build/site-offline/district",
+        "build/site-offline/city",
+        "build/site-offline/zip",
     ], directories
     assert [run for run in runs if run.startswith(analytics_copy)] == [
         run.replace("build/site-offline", analytics_copy, 1) for run in directories
@@ -2134,6 +2148,9 @@ def test_the_roadmap_states_how_many_pages_the_accessibility_gate_reads() -> Non
         + schools * len(LOCALES)  # the ask pages
         + counties * len(LOCALES)  # one county page per language
         + districts * len(LOCALES)  # one district page per language
+        # One index, and one page per city and per ZIP, in each language (#86).
+        + (1 + len({school.city.casefold() for school in active})) * len(LOCALES)
+        + (1 + len({school.zip_code for school in active})) * len(LOCALES)
     )
 
     row = A11Y_ROW.search((ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8"))

@@ -409,6 +409,26 @@ UI: dict[Locale, dict[str, str]] = {
             "Every school on Homeroom can be found by county, starting from the "
             "first page."
         ),
+        "col_year": "School year",
+        "caption_by_year": "{figure} by school year: {school}",
+        "history_note": (
+            "Each year is copied from the state's file for that year. Homeroom does "
+            "not calculate changes between years."
+        ),
+        "city_index_heading": "Find a school by city",
+        "zip_index_heading": "Find a school by ZIP code",
+        "city_heading": "Public schools listed in {place}",
+        "zip_heading": "Public schools listed in ZIP code {place}",
+        "city_all": "All cities",
+        "zip_all": "All ZIP codes",
+        "city_not_published": "Schools with no published city",
+        "zip_not_published": "Schools with no published ZIP code",
+        "location_address_note": (
+            "Schools are listed by the street address the California Department of "
+            "Education publishes. This is not a map of attendance areas."
+        ),
+        "location_virtual_full": "exclusively virtual",
+        "location_virtual_primary": "primarily virtual",
         "browse_county_heading": "{county} County",
         "browse_districts_label": "School districts",
         "browse_schools_label": "Public schools",
@@ -900,6 +920,26 @@ UI: dict[Locale, dict[str, str]] = {
             "Todas las escuelas de Homeroom se pueden encontrar por condado, "
             "empezando por la primera página."
         ),
+        "col_year": "Año escolar",
+        "caption_by_year": "{figure} por año escolar: {school}",
+        "history_note": (
+            "Cada año se copia del archivo estatal de ese año. Homeroom no calcula "
+            "cambios entre años."
+        ),
+        "city_index_heading": "Buscar una escuela por ciudad",
+        "zip_index_heading": "Buscar una escuela por código postal",
+        "city_heading": "Escuelas públicas registradas en {place}",
+        "zip_heading": "Escuelas públicas registradas en el código postal {place}",
+        "city_all": "Todas las ciudades",
+        "zip_all": "Todos los códigos postales",
+        "city_not_published": "Escuelas sin ciudad publicada",
+        "zip_not_published": "Escuelas sin código postal publicado",
+        "location_address_note": (
+            "Las escuelas aparecen según la dirección que publica el Departamento "
+            "de Educación de California. Esto no es un mapa de zonas de asistencia."
+        ),
+        "location_virtual_full": "exclusivamente virtual",
+        "location_virtual_primary": "principalmente virtual",
         "browse_county_heading": "Condado de {county}",
         "browse_districts_label": "Distritos escolares",
         "browse_schools_label": "Escuelas públicas",
