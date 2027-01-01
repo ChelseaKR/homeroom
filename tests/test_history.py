@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from homeroom.assignments import parse_assignments
 from homeroom.history import HistoryError, load_history
 from homeroom.i18n import LOCALES, Locale, format_number, text
 from homeroom.site import build_site
@@ -118,5 +119,31 @@ def test_a_real_build_refuses_a_file_with_no_download_date(tmp_path: Path) -> No
             enrollment=ENROLLMENT,
             out_dir=tmp_path / "out",
             is_fixture=False,
-            prior_enrollment=(_prior(tmp_path, "2024-25", "cdenroll2425.txt"),),
+            prior_enrollment=(_prior(tmp_path, "2024-25", "not-recorded.txt"),),
         )
+
+
+def test_the_earlier_assignment_layout_reads_as_the_same_figures(
+    tmp_path: Path,
+) -> None:
+    """2022-23 has a byte-order mark, D2-style flags and "NULL" on district rows."""
+    current = (FIXTURES / "tamo.sample.txt").read_text(encoding="utf-8")
+    lines = current.split("\n")
+    header = lines[0].split("\t")
+    level, school = header.index("Aggregate Level"), header.index("School Code")
+    flags = [header.index("Charter School"), header.index("DASS")]
+    spelled = {"All": "ALL", "Yes": "Y", "No": "N"}
+    for index, line in enumerate(lines[1:], start=1):
+        if not line:
+            continue
+        cells = line.split("\t")
+        for at in flags:
+            cells[at] = spelled[cells[at]]
+        if cells[level] == "D":
+            cells[school] = "NULL"
+        lines[index] = "\t".join(cells)
+    earlier = tmp_path / "tamo.txt"
+    earlier.write_text("\ufeff" + "\n".join(lines), encoding="utf-8")
+    old = list(parse_assignments(earlier))
+    new = list(parse_assignments(FIXTURES / "tamo.sample.txt"))
+    assert old == new

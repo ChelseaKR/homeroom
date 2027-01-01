@@ -19,7 +19,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   files, a school page shows total enrollment, total chronic absenteeism and
   total teaching FTE by year for up to two earlier years, each cell copied with
   its own state and no change calculated. Without them the pages are unchanged.
-  Three new bilingual keys (263 keys per locale).
+  Three new bilingual keys (263 keys per locale). The 2022-23 and 2023-24
+  files are acquired (PROVENANCE.md); their older codes and spellings are read.
 - **City and ZIP code pages** (#86), not yet on the published site. The front door links an index of each, and
   every school is listed once under the city and once under the ZIP of the
   street address CDE publishes, with its county and, for an exclusively or

@@ -27,6 +27,12 @@ from homeroom.profiles import _absenteeism_rows, _assignment_rows, _school_rows
 MAX_PRIOR_YEARS = 2
 
 
+#: Codes earlier D3 files carry that the current one does not, each defined on
+#: CDE's file structure page (corpus/fsabd.txt). Only the ``TA`` total is read
+#: from an earlier year, so these are accepted and never shown.
+EARLIER_ABSENTEEISM_CODES = frozenset({"GZ", "GRK", "GRKN", "GRK8"})
+
+
 class HistoryError(ValueError):
     """A prior-year file that cannot honestly sit beside the current one."""
 
@@ -74,7 +80,7 @@ def _enrollment_year(path: Path) -> PriorYear:
 
 
 def _absenteeism_year(path: Path) -> PriorYear:
-    year, schools = _absenteeism_rows(path)
+    year, schools = _absenteeism_rows(path, EARLIER_ABSENTEEISM_CODES)
     context = load_absenteeism_context(path)
     return PriorYear(
         academic_year=year,
