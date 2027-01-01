@@ -30,6 +30,8 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+import pytest
+
 from homeroom import analytics
 from homeroom.i18n import LOCALES, text
 from homeroom.missing import FRONT_DOOR, MISSING_PAGE_NAME, published_missing
@@ -1064,3 +1066,20 @@ def test_the_missing_page_carries_the_pinned_loader_and_nothing_else() -> None:
     assert facts.scripts == 1, facts.scripts
     assert facts.fetching_attrs == {("script", "src")}, sorted(facts.fetching_attrs)
     assert not facts.event_attrs, sorted(facts.event_attrs)
+
+
+@pytest.mark.parametrize("kind", ["city", "zip"])
+@pytest.mark.parametrize("locale", LOCALES)
+def test_every_school_page_is_reachable_by_city_and_by_zip(
+    kind: str, locale: str
+) -> None:
+    """#86: each school sits on exactly one page of each kind."""
+    index = (SITE / kind / f"index.{locale}.html").read_text(encoding="utf-8")
+    listed: list[str] = []
+    for name in re.findall(rf'href="([^"/]+\.{locale}\.html)"', index):
+        if name == f"index.{locale}.html":
+            continue
+        page = (SITE / kind / name).read_text(encoding="utf-8")
+        listed += re.findall(r'<li><a href="\.\./(\d{14})\.', page)
+    published = [p.name.split(".")[0] for p in SITE.glob(f"*.{locale}.html")]
+    assert sorted(listed) == sorted(c for c in published if c.isdigit())

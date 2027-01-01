@@ -717,7 +717,7 @@ def _students_section(
         + _by_year_table(
             locale=locale,
             profile=profile,
-            figure=category_name(locale, TOTAL_CATEGORY),
+            figure=text(locale, "students_heading"),
             year=profile.academic_year,
             current=(profile.total_enrollment, district.total, state.total),
             priors=priors,
@@ -833,7 +833,7 @@ def _absenteeism_section(
         + _by_year_table(
             locale=locale,
             profile=profile,
-            figure=absenteeism_category_name(locale, TOTAL_CATEGORY),
+            figure=text(locale, "absenteeism_heading"),
             year=year,
             current=(
                 profile.chronic_absenteeism_rate,

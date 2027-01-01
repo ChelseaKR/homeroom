@@ -256,7 +256,7 @@ def test_the_published_tree_stays_inside_the_size_a_deploy_will_accept() -> None
         pytest.skip(
             f"{SERVED_BY_FILE} says {served_by}: the origin is S3, which has no "
             f"total-size ceiling, so site/ ({mb(total)}) has no budget to be held "
-            "to. pages.yml decides per run whether the Pages rollback copy fits."
+            "to."
         )
     assert total <= PUBLISHED_BUDGET_BYTES, (
         f"site/ is {mb(total)} across {len(published_files()):,} files, over "

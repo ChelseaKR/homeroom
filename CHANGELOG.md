@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Removed
+
+- **The GitHub Pages rollback copy** (ADR 0009): `pages.yml` and the deploy
+  staleness sentinel that read its record. Going back is now a revert on main.
+
 ### Security
 
 - The `pages` and `site-publish` workflows now follow a ci run only when it was
@@ -15,13 +20,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- **Prior-year totals** (#83), not yet on the published site. Given earlier CDE
+- **Prior-year totals** (#83). Given earlier CDE
   files, a school page shows total enrollment, total chronic absenteeism and
   total teaching FTE by year for up to two earlier years, each cell copied with
   its own state and no change calculated. Without them the pages are unchanged.
   Three new bilingual keys (263 keys per locale). The 2022-23 and 2023-24
   files are acquired (PROVENANCE.md); their older codes and spellings are read.
-- **City and ZIP code pages** (#86), not yet on the published site. The front door links an index of each, and
+- **City and ZIP code pages** (#86). The front door links an index of each, and
   every school is listed once under the city and once under the ZIP of the
   street address CDE publishes, with its county and, for an exclusively or
   primarily virtual school, that word. No distance, map or neighboring places.

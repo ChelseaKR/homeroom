@@ -185,7 +185,7 @@ ask-serve:
 # reserved-TLD name, not homeroom.chelseakr.com: a fixture build is not the
 # published site, and must not claim the published site's addresses.
 site-offline:
-	uv run --locked python -m homeroom.site --fixture --directory fixtures/pubschls.sample.txt --enrollment fixtures/cdenroll.sample.txt --absenteeism fixtures/chronicabsenteeism.sample.txt --assignments fixtures/tamo.sample.txt --ask-endpoint https://ask.example.invalid --site-url https://homeroom.example --out build/site-offline --landing
+	uv run --locked python -m homeroom.site --fixture --directory fixtures/pubschls.sample.txt --enrollment fixtures/cdenroll.sample.txt --absenteeism fixtures/chronicabsenteeism.sample.txt --assignments fixtures/tamo.sample.txt --prior-enrollment fixtures/cdenroll.prior.sample.txt --prior-absenteeism fixtures/chronicabsenteeism.prior.sample.txt --prior-assignments fixtures/tamo.prior.sample.txt --ask-endpoint https://ask.example.invalid --site-url https://homeroom.example --out build/site-offline --landing
 
 # The accessibility gate the README's standards table promises from the first
 # school page. Builds the pages from fixtures, then checks the markup two ways:
@@ -252,7 +252,7 @@ node-audit:
 # meant to be: `data/raw/` is never in git, no build step anywhere fetches a
 # source file, and acquisition is a documented browser step per file
 # (PROVENANCE.md). The
-# workflow in .github/workflows/pages.yml publishes this directory and builds
+# workflow in .github/workflows/site-publish.yml publishes this directory and builds
 # nothing. So the bytes in `site/` are the bytes served, they are reviewable in
 # a diff before they are published, and `tests/test_published_site.py` gates
 # them in CI without needing a single acquired file.

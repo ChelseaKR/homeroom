@@ -370,7 +370,7 @@ measured over the committed `site/` tree; the AWS rates are list prices and are
 not measured here, which is the same distinction PROVENANCE.md draws between
 *surveyed* and *acquired*. `deploy/site/` carries the full record. **The move
 was made on 2026-11-17**: the domain resolves to the CloudFront distribution,
-and `.github/workflows/pages.yml` keeps the GitHub Pages rollback copy.
+and the GitHub Pages rollback copy was retired on 2027-01-01 (ADR 0009).
 
 | Value | Measured | Source |
 |-------|----------|--------|

@@ -56,7 +56,6 @@ again, which is what a return to ``github-pages`` would be held to.
 from __future__ import annotations
 
 import argparse
-import sys
 from collections import Counter
 from pathlib import Path
 
@@ -224,19 +223,6 @@ def where_the_bytes_are(files: tuple[tuple[Path, int], ...]) -> str:
 # ----------------------------------------------------------------------------------
 
 
-def pages_can_take(files: tuple[tuple[Path, int], ...]) -> bool:
-    """Whether GitHub Pages would accept this tree at all: under both its ceilings.
-
-    The ceiling, not the budget. This is the question `pages.yml` asks once
-    Pages is the rollback copy rather than the origin families are served from:
-    a tree between the budget and the ceiling is a tree Pages can still hold,
-    and a rollback copy that is current is worth more than the margin.
-    """
-    return total_bytes(files) <= PAGES_SITE_LIMIT_BYTES and all(
-        size <= PAGES_FILE_LIMIT_BYTES for _, size in files
-    )
-
-
 def _size_refusal(
     files: tuple[tuple[Path, int], ...], served_by: str = SERVED_BY_PAGES
 ) -> str | None:
@@ -387,14 +373,6 @@ def main(argv: list[str] | None = None) -> int:
             "the default is the one with a ceiling"
         ),
     )
-    parser.add_argument(
-        "--pages-verdict",
-        action="store_true",
-        help=(
-            "print deploy=true or deploy=false for pages.yml: whether GitHub "
-            "Pages can take this tree, given which origin serves the domain"
-        ),
-    )
     args = parser.parse_args(argv)
 
     try:
@@ -408,24 +386,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    if args.pages_verdict:
-        return _pages_verdict(files, args.served_by)
-
     total = total_bytes(files)
     found = refusals(args.tree, args.served_by)
     if args.served_by == SERVED_BY_CLOUDFRONT:
-        rollback = (
-            "fits, so pages.yml keeps the rollback copy current"
-            if pages_can_take(files)
-            else "does not fit, so pages.yml will skip it and a DNS rollback "
-            "would serve the last tree Pages accepted"
-        )
         print(
             f"publish-limits: {args.tree} is {mb(total)} across {len(files):,} "
             "files, served by CloudFront from S3, which has no total-size "
-            f"ceiling. As the GitHub Pages rollback copy it is "
-            f"{total / PAGES_SITE_LIMIT_BYTES:.1%} of the "
-            f"{mb(PAGES_SITE_LIMIT_BYTES)} ceiling and {rollback}.",
+            "ceiling.",
             flush=True,
         )
     else:
@@ -443,45 +410,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"publish-limits: REFUSED: {refusal}", flush=True)
     print(WHAT_TO_DO, flush=True)
     return 1
-
-
-def _pages_verdict(files: tuple[tuple[Path, int], ...], served_by: str) -> int:
-    """What `pages.yml` asks before uploading: may this tree go to GitHub Pages?
-
-    Printed as ``deploy=true`` or ``deploy=false`` for ``$GITHUB_OUTPUT``. While
-    Pages is the origin, a tree it cannot take is an error: ci's
-    `tests/test_published_limits.py` should have refused it first, and saying
-    ``false`` would leave families on an older tree without failing anything.
-    Once CloudFront is the origin, Pages is the rollback copy, and a tree too
-    large for it is skipped with a warning rather than failed.
-    """
-    total = total_bytes(files)
-    if pages_can_take(files):
-        print("deploy=true", flush=True)
-        return 0
-    where = (
-        f"site/ is {mb(total)}, {total / PAGES_SITE_LIMIT_BYTES:.1%} of the "
-        f"{mb(PAGES_SITE_LIMIT_BYTES)} GitHub Pages ceiling"
-    )
-    # Annotations go to stderr: stdout is appended to $GITHUB_OUTPUT, where a
-    # line that is not name=value is an error in a different step.
-    if served_by == SERVED_BY_PAGES:
-        print(
-            f"::error::{where}, and {SERVED_BY_FILE} says GitHub Pages serves "
-            "the domain. Nothing here can deploy it.",
-            file=sys.stderr,
-            flush=True,
-        )
-        return 1
-    print(
-        f"::warning::{where}. CloudFront serves the domain ({SERVED_BY_FILE}), "
-        "so the Pages rollback copy is skipped and keeps the last tree it "
-        "accepted; a DNS rollback now serves that older tree.",
-        file=sys.stderr,
-        flush=True,
-    )
-    print("deploy=false", flush=True)
-    return 0
 
 
 if __name__ == "__main__":  # pragma: no cover

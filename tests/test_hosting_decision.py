@@ -98,18 +98,13 @@ def test_the_deploy_records_cite_the_hosting_adr() -> None:
         )
 
 
-def test_the_hosting_adr_keeps_the_rollback_origin() -> None:
-    """The decision is a move with a way back, not a teardown of Pages.
-
-    `pages.yml` keeps deploying whenever the tree fits, which is what makes the
-    rollback one DNS record. An ADR that stopped saying so would be the first
-    step towards deleting the workflow that the rollback depends on.
-    """
-    text = adr_source()
-    assert "pages.yml" in text
-    assert "rollback" in text.lower()
-    pages = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
-    assert "actions/deploy-pages@" in pages
+def test_the_rollback_copy_is_retired_and_the_record_says_so() -> None:
+    """ADR 0009: one publisher, and a way back that is written down."""
+    record = (
+        ROOT / "docs" / "adr" / "0009-retire-the-github-pages-rollback-copy.md"
+    ).read_text(encoding="utf-8")
+    assert "revert the commit" in record
+    assert not (ROOT / ".github" / "workflows" / "pages.yml").exists()
 
 
 # ----------------------------------------------------------------------------------

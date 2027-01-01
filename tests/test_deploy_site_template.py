@@ -43,7 +43,6 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "deploy" / "site" / "template.yaml"
 RECORD = ROOT / "deploy" / "site" / "README.md"
 WORKFLOW = ROOT / ".github" / "workflows" / "site-publish.yml"
-PAGES_WORKFLOW = ROOT / ".github" / "workflows" / "pages.yml"
 SITE = ROOT / "site"
 
 
@@ -875,20 +874,11 @@ def test_the_site_record_carries_nothing_that_holds_the_account_id() -> None:
         )
 
 
-def test_the_record_may_only_call_pages_the_rollback_while_pages_yml_deploys() -> None:
-    """The claim is derived from the workflow that would have to change first.
-
-    The rollback is one DNS record because `pages.yml` keeps publishing every
-    tree that fits, and the record says so. If somebody removes or disables
-    that workflow, this fails and the document has to be re-argued rather than
-    quietly becoming wrong about what a rollback would serve.
-    """
-    pages = PAGES_WORKFLOW.read_text(encoding="utf-8")
-    assert "actions/deploy-pages@" in pages
-    assert "path: site" in pages
+def test_the_record_says_the_way_back_is_a_revert() -> None:
+    """ADR 0009 removed the second host, so the record must not offer it."""
     record = record_source()
-    assert "GitHub Pages no longer serves families. It is the rollback copy" in record
-    assert "pages.yml" in record
+    assert "There is no rollback copy" in record
+    assert "ADR 0009" in record
 
 
 def test_the_record_and_the_workflow_name_the_same_repository_variables() -> None:
