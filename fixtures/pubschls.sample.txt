@@ -1,6 +1,6 @@
-CDSCode	StatusType	County	District	School	City	Charter	Virtual	GSserved
-01100170112345	Active	Yolo	Davis Joint Unified	Example Elementary	Davis	N	N	K-6
-01100170154321	Active	Yolo	Davis Joint Unified	Ejemplo Charter Academy	Davis	Y	P	6-8
-01100170167890	Closed	Yolo	Davis Joint Unified	Shuttered School	Davis	N	N	K-6
-01100170000000	Active	Yolo	Davis Joint Unified		Davis	N	N	No Data
-01100170176543	Active	Yolo	Davis Joint Unified	Sin Datos Middle	Davis	N	N	6-8
+CDSCode	StatusType	County	District	School	City	Zip	Charter	Virtual	GSserved
+01100170112345	Active	Yolo	Davis Joint Unified	Example Elementary	Davis	95616-1234	N	N	K-6
+01100170154321	Active	Yolo	Davis Joint Unified	Ejemplo Charter Academy	Davis	95616-1234	Y	P	6-8
+01100170167890	Closed	Yolo	Davis Joint Unified	Shuttered School	Davis	95616-1234	N	N	K-6
+01100170000000	Active	Yolo	Davis Joint Unified		Davis	95616-1234	N	N	No Data
+01100170176543	Active	Yolo	Davis Joint Unified	Sin Datos Middle	Davis	95616-1234	N	N	6-8

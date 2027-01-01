@@ -200,8 +200,8 @@ def test_mixed_academic_years_are_drift(tmp_path: Path) -> None:
 
 
 def test_duplicate_active_cds_in_directory_is_drift(tmp_path: Path) -> None:
-    header = "CDSCode\tStatusType\tCounty\tDistrict\tSchool\tCity\tCharter\tVirtual\tGSserved\n"
-    row = "01100170112345\tActive\tYolo\tD\tTwin School\tDavis\tN\tN\tK-6\n"
+    header = "CDSCode\tStatusType\tCounty\tDistrict\tSchool\tCity\tZip\tCharter\tVirtual\tGSserved\n"
+    row = "01100170112345\tActive\tYolo\tD\tTwin School\tDavis\t95616\tN\tN\tK-6\n"
     directory = tmp_path / "pubschls.txt"
     directory.write_text(header + row + row, encoding="utf-8")
     with pytest.raises(ProfileDriftError, match="appears twice"):

@@ -100,7 +100,7 @@ audit:
 # an open question; it is decided, and an artifact that omitted a figure the
 # pages carry would be two different answers to the same question.
 data:
-	uv run python -m homeroom.artifacts --directory data/raw/pubschls.txt --enrollment data/raw/cdenroll2526.txt --absenteeism data/raw/chronicabsenteeism25.txt --assignments data/raw/tamo2324.txt --out data/out
+	uv run python -m homeroom.artifacts --directory data/raw/pubschls.txt --enrollment data/raw/cdenroll2526.txt --absenteeism data/raw/chronicabsenteeism25.txt --assignments data/raw/tamo2324.txt $(PRIOR) --out data/out
 
 # Same pipeline over committed fixtures: runs anywhere, output flagged is_fixture.
 data-offline:
@@ -155,8 +155,12 @@ SCHOOL ?= 57726786056246
 # claimed the opposite until 2026-08-29. `deploy/ask/README.md` has the URL.
 ASK_ENDPOINT ?=
 
+# Earlier years (#83), at most two per measure, e.g.
+#   make site PRIOR="--prior-enrollment data/raw/cdenroll2425.txt"
+PRIOR ?=
+
 site:
-	uv run python -m homeroom.site --directory data/raw/pubschls.txt --enrollment data/raw/cdenroll2526.txt --absenteeism data/raw/chronicabsenteeism25.txt --assignments data/raw/tamo2324.txt --cds $(SCHOOL) --out build/site $(if $(ASK_ENDPOINT),--ask-endpoint $(ASK_ENDPOINT),) --landing
+	uv run python -m homeroom.site --directory data/raw/pubschls.txt --enrollment data/raw/cdenroll2526.txt --absenteeism data/raw/chronicabsenteeism25.txt --assignments data/raw/tamo2324.txt $(PRIOR) --cds $(SCHOOL) --out build/site $(if $(ASK_ENDPOINT),--ask-endpoint $(ASK_ENDPOINT),) --landing
 
 # The evidence bundle the ask service reads: one small file per school, from
 # the same acquired files and the same assembly code as the pages.
@@ -208,6 +212,8 @@ a11y:
 	node tools/a11y.mjs build/site-offline/ask
 	node tools/a11y.mjs build/site-offline/county
 	node tools/a11y.mjs build/site-offline/district
+	node tools/a11y.mjs build/site-offline/city
+	node tools/a11y.mjs build/site-offline/zip
 
 # The ask page is the one page that carries a script. This loads each one in a
 # DOM with every network path stubbed and asserts zero requests on load and
@@ -232,6 +238,8 @@ analytics-gate:
 	node tools/a11y.mjs build/site-offline-analytics/ask
 	node tools/a11y.mjs build/site-offline-analytics/county
 	node tools/a11y.mjs build/site-offline-analytics/district
+	node tools/a11y.mjs build/site-offline-analytics/city
+	node tools/a11y.mjs build/site-offline-analytics/zip
 	node tools/analytics.mjs build/site-offline-analytics
 
 node-audit:
@@ -314,8 +322,8 @@ PUBLISH_STAGE := build/publish-site
 publish:
 	@test -n "$(ASK_ENDPOINT)" || { echo "ASK_ENDPOINT is required: the deployed stack's FunctionUrl output" >&2; exit 1; }
 	rm -rf $(PUBLISH_STAGE) $(ASK_STAGE)
-	uv run python -m homeroom.site --directory data/raw/pubschls.txt --enrollment data/raw/cdenroll2526.txt --absenteeism data/raw/chronicabsenteeism25.txt --assignments data/raw/tamo2324.txt $(foreach cds,$(SCHOOLS),--cds $(cds)) --out $(PUBLISH_STAGE) --site-url https://$(SITE_DOMAIN) --landing
-	uv run python -m homeroom.site --directory data/raw/pubschls.txt --enrollment data/raw/cdenroll2526.txt --absenteeism data/raw/chronicabsenteeism25.txt --assignments data/raw/tamo2324.txt $(foreach cds,$(ASK_SCHOOLS),--cds $(cds)) --out $(ASK_STAGE) --ask-endpoint $(ASK_ENDPOINT) --site-url https://$(SITE_DOMAIN) --landing
+	uv run python -m homeroom.site --directory data/raw/pubschls.txt --enrollment data/raw/cdenroll2526.txt --absenteeism data/raw/chronicabsenteeism25.txt --assignments data/raw/tamo2324.txt $(PRIOR) $(foreach cds,$(SCHOOLS),--cds $(cds)) --out $(PUBLISH_STAGE) --site-url https://$(SITE_DOMAIN) --landing
+	uv run python -m homeroom.site --directory data/raw/pubschls.txt --enrollment data/raw/cdenroll2526.txt --absenteeism data/raw/chronicabsenteeism25.txt --assignments data/raw/tamo2324.txt $(PRIOR) $(foreach cds,$(ASK_SCHOOLS),--cds $(cds)) --out $(ASK_STAGE) --ask-endpoint $(ASK_ENDPOINT) --site-url https://$(SITE_DOMAIN) --landing
 	mkdir -p $(PUBLISH_STAGE)/ask
 	cp $(ASK_STAGE)/ask/*.html $(PUBLISH_STAGE)/ask/
 	for cds in $(ASK_SCHOOLS); do cp $(ASK_STAGE)/$$cds.*.html $(PUBLISH_STAGE)/; done

@@ -44,7 +44,7 @@ flowchart LR
 | Active public schools profiled | 10,534 schools across 1,059 districts (1,048 distinct names) and 58 counties (1,238 charters) | `src/homeroom/directory.py`, `src/homeroom/profiles.py` |
 | Committed HTML corpus (`site/`) | 21,069 root HTML pages (10,534 schools x 2 locales + `index.html`), plus `404.html`, 2,234 county/district browse pages, and 2 opt-in ask pages | `tests/test_published_site.py`, `make publish-limits` |
 | Client-side JavaScript on rendered school pages | Zero client scripts on rendered school pages; inline `<details class="lineage">` cell-state provenance runs natively with zero network requests | `tests/test_pages.py`, `tools/ask-optin.mjs` |
-| Bilingual catalog parity (English and Spanish) | 249 keys per locale, 498 strings total, zero untranslated keys or placeholder drift | `tests/test_i18n.py` |
+| Bilingual catalog parity (English and Spanish) | 263 keys per locale, 526 strings total, zero untranslated keys or placeholder drift | `tests/test_i18n.py` |
 | Build and dataset determinism | Twice-build SHA-256 file-digest equality and byte-reproducible `.tar.gz` dataset release | `make determinism`, `tests/test_export.py` |
 | Accessibility, markup, and security gates | WCAG 2.2 AA `axe-core` + `html-validate` + >= 7:1 palette contrast + `semgrep` + `zizmor` + `pip-audit` + `npm audit` + `gitleaks` | `make verify` (`tests/test_ci_parity.py`) |
 
@@ -267,7 +267,7 @@ coverage in the next three columns. Birch Lane Elementary in Davis Joint Unified
 renders from the acquired files in English and Spanish, publishing 36 of its 40
 figures (30 counts and 6 genuine zeros) and stating in words, for the other four,
 that the state published nothing.
-Every user-visible string exists in both languages: 249 keys per locale, zero
+Every user-visible string exists in both languages: 263 keys per locale, zero
 present in one and missing from the other, enforced by test. The renderer's pages
 carry no script and no account, and reach nothing off this origin: since
 2026-09-18 each school, county, district and landing page links a single

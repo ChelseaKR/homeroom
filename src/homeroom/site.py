@@ -38,17 +38,24 @@ from homeroom.artifacts import (
     ASSIGNMENTS_ACCESS_DATE,
     DIRECTORY_ACCESS_DATE,
     ENROLLMENT_ACCESS_DATE,
+    PRIOR_ACCESS_DATES,
 )
 from homeroom.askpage import ask_page_name, render_ask_page
 from homeroom.browse import (
     BROWSE_STYLE,
+    INDEX,
+    LOCATION_KINDS,
     counties,
     county_code,
     county_page_name,
     district_page_name,
     districts_in,
+    location_page_name,
+    locations,
     render_county,
     render_district,
+    render_location,
+    render_location_index,
 )
 from homeroom.context import (
     AbsenteeismContext,
@@ -61,6 +68,7 @@ from homeroom.context import (
     load_assignment_context,
     load_context,
 )
+from homeroom.history import History, HistoryError, load_history
 from homeroom.i18n import LOCALES
 from homeroom.landing import LANDING_STYLE, render_landing
 from homeroom.missing import MISSING_PAGE_NAME, render_missing
@@ -237,6 +245,33 @@ def sources(
     return tuple(refs)
 
 
+def prior_sources(history: History, *, is_fixture: bool) -> tuple[SourceRef, ...]:
+    """One source entry per prior-year file, dated from PROVENANCE.md like the rest."""
+    refs = []
+    for key, url, priors in (
+        ("d2", ENROLLMENT_URL, history.enrollment),
+        ("d3", ABSENTEEISM_URL, history.absenteeism),
+        ("d5", ASSIGNMENTS_URL, history.assignments),
+    ):
+        for prior in priors:
+            name = prior.path.name
+            if not is_fixture and name not in PRIOR_ACCESS_DATES:
+                raise HistoryError(
+                    f"{name} has no download date; add its PROVENANCE.md row and "
+                    "its PRIOR_ACCESS_DATES entry before publishing it"
+                )
+            refs.append(
+                SourceRef(
+                    key=key,
+                    file_name=name,
+                    url=url,
+                    access_date=None if is_fixture else PRIOR_ACCESS_DATES[name],
+                    academic_year=prior.academic_year,
+                )
+            )
+    return tuple(refs)
+
+
 def _selected(
     assembly: ProfileAssembly, cds_codes: tuple[str, ...]
 ) -> list[SchoolProfile]:
@@ -361,6 +396,21 @@ def _write_browse_pages(
             )
             written.append(_write_page(out_dir, name_at, rendered))
             names.append(name_at)
+        for kind in LOCATION_KINDS:
+            found = locations(schools, kind)
+            name_at = location_page_name(kind, INDEX, locale)
+            rendered = render_location_index(
+                kind, found, locale=locale, is_fixture=is_fixture, site_url=site_url
+            )
+            written.append(_write_page(out_dir, name_at, rendered))
+            names.append(name_at)
+            for at in found:
+                name_at = location_page_name(kind, at.slug, locale)
+                rendered = render_location(
+                    kind, at, locale=locale, is_fixture=is_fixture, site_url=site_url
+                )
+                written.append(_write_page(out_dir, name_at, rendered))
+                names.append(name_at)
     return written, names
 
 
@@ -437,6 +487,9 @@ def build_site(
     ask_endpoint: str | None = None,
     landing: bool = False,
     site_url: str | None = None,
+    prior_enrollment: tuple[Path, ...] = (),
+    prior_absenteeism: tuple[Path, ...] = (),
+    prior_assignments: tuple[Path, ...] = (),
 ) -> SiteBuild:
     """Render every selected school in every locale. Returns what was written.
 
@@ -489,6 +542,15 @@ def build_site(
         assignments=assignments,
         assignments_academic_year=assembly.assignments_academic_year,
     )
+    history = load_history(
+        enrollment=prior_enrollment,
+        enrollment_year=assembly.academic_year,
+        absenteeism=prior_absenteeism,
+        absenteeism_year=assembly.absenteeism_academic_year,
+        assignments=prior_assignments,
+        assignments_year=assembly.assignments_academic_year,
+    )
+    refs += prior_sources(history, is_fixture=is_fixture)
     schools = _selected(assembly, cds_codes)
     out_dir.mkdir(parents=True, exist_ok=True)
     if ask_endpoint:
@@ -512,6 +574,7 @@ def build_site(
                     assignment_context=assignment_context,
                     ask_href=ask_page_name(cds, locale) if ask_endpoint else None,
                     site_url=site_url,
+                    history=history,
                 ),
                 encoding="utf-8",
             )
@@ -606,6 +669,19 @@ def main(argv: list[str] | None = None) -> int:
             "ADR 0005). Omit and every page says so in words instead"
         ),
     )
+    for measure, source in (
+        ("enrollment", "D2"),
+        ("absenteeism", "D3"),
+        ("assignments", "D5"),
+    ):
+        parser.add_argument(
+            f"--prior-{measure}",
+            type=Path,
+            action="append",
+            default=[],
+            metavar="PATH",
+            help=f"an earlier year's {source} file; repeatable, at most two",
+        )
     parser.add_argument(
         "--fixture",
         action="store_true",
@@ -650,6 +726,9 @@ def main(argv: list[str] | None = None) -> int:
         ask_endpoint=args.ask_endpoint,
         landing=args.landing,
         site_url=args.site_url,
+        prior_enrollment=tuple(args.prior_enrollment),
+        prior_absenteeism=tuple(args.prior_absenteeism),
+        prior_assignments=tuple(args.prior_assignments),
     )
     counts = build.coverage.total_enrollment
     print(

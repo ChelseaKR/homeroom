@@ -27,7 +27,13 @@ stylesheet fetched once rather than a copy of it in each of the four.
 
 from __future__ import annotations
 
-from homeroom.browse import counties, county_page_name
+from homeroom.browse import (
+    INDEX,
+    LOCATION_KINDS,
+    counties,
+    county_page_name,
+    location_page_name,
+)
 from homeroom.i18n import LOCALE_NAMES, LOCALES, Locale, format_number, text
 from homeroom.profiles import SchoolProfile
 from homeroom.render import (
@@ -116,6 +122,16 @@ def _findings(locale: Locale) -> str:
     )
 
 
+def _by_address(locale: Locale) -> str:
+    """The way in for a reader who knows a city or ZIP and no district (#86)."""
+    links = " · ".join(
+        f'<a href="{_esc(location_page_name(kind, INDEX, locale))}">'
+        f"{_esc(text(locale, f'{kind}_index_heading'))}</a>"
+        for kind in LOCATION_KINDS
+    )
+    return f"<p>{links}</p>"
+
+
 def _section(profiles: list[SchoolProfile], locale: Locale, *, complete: bool) -> str:
     """One language's half of the front door: what this is, then the counties.
 
@@ -133,6 +149,7 @@ def _section(profiles: list[SchoolProfile], locale: Locale, *, complete: bool) -
         f'<h2 id="h-{locale}">{_esc(text(locale, "site_tagline"))}</h2>\n'
         f"<p>{_esc(_status(profiles, locale, complete=complete))}</p>\n"
         f"{_findings(locale)}\n"
+        f"{_by_address(locale)}\n"
         f"<h3>{_esc(text(locale, 'landing_counties_heading'))}</h3>\n"
         f'<ul class="county-list">\n{items}\n</ul>\n'
         f"<p>{_esc(text(locale, 'footer_no_ranking'))}</p>\n"
